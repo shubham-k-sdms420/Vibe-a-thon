@@ -62,7 +62,7 @@ and the thinking went into the floor.
 
 I had 90 minutes and no customer to ask, so I fixed these and moved on:
 
-- **One service, one restaurant.** Friday dinner, 15 tables. No multi-venue, no
+- **One service, one restaurant.** Friday dinner, 10 tables. No multi-venue, no
   multi-day. Seeded mid-service at 19:20 so the floor is interesting on load.
 - **Turn time is a function of party size** (2→60min, 4→80, 6→100, 8+→120).
   A real deployment would learn this per restaurant from history. It's one
@@ -139,7 +139,7 @@ historical data I don't have.
 
 **Why there is a server at all.** A restaurant floor is not single-player. The
 host stand, the manager's tablet and the bar are all looking at the same
-fifteen tables, and the expensive mistake is two of them seating the same table
+ten tables, and the expensive mistake is two of them seating the same table
 within a few seconds of each other. So the browser is not allowed to be the
 source of truth: it suggests, and the server decides. Every seating request is
 re-checked server-side against the live floor, and a losing request comes back

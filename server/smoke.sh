@@ -40,10 +40,10 @@ check "clear a table that is already free" 404 POST /api/clear '{"seatingId":"gh
 check "no-show on a booking that is gone"  404 POST /api/reservations/ghost/noshow '{}'
 
 echo "the seating rules"
-check "party of 6 refused at a 4-top"      409 POST /api/seat "{\"entryId\":\"$GUPTA_ID\",\"tableIds\":[\"M4\"],\"now\":1160}"
-check "table needed by a booking refused"  409 POST /api/seat "{\"entryId\":\"$WAIT_ID\",\"tableIds\":[\"M4\"],\"now\":1160}"
-check "a table that genuinely fits works"  200 POST /api/seat "{\"entryId\":\"$WAIT_ID\",\"tableIds\":[\"M2\"],\"now\":1160}"
-check "the same party cannot sit twice"    404 POST /api/seat "{\"entryId\":\"$WAIT_ID\",\"tableIds\":[\"M5\"],\"now\":1160}"
+check "party of 6 refused at a 4-top"      409 POST /api/seat "{\"entryId\":\"$GUPTA_ID\",\"tableIds\":[\"W3\"],\"now\":1160}"
+check "table needed by a booking refused"  409 POST /api/seat "{\"entryId\":\"$WAIT_ID\",\"tableIds\":[\"M2\"],\"now\":1160}"
+check "a table that genuinely fits works"  200 POST /api/seat "{\"entryId\":\"$WAIT_ID\",\"tableIds\":[\"W3\"],\"now\":1160}"
+check "the same party cannot sit twice"    404 POST /api/seat "{\"entryId\":\"$WAIT_ID\",\"tableIds\":[\"B1\"],\"now\":1160}"
 
 echo "writes"
 check "add a walk-in"                      200 POST /api/waitlist '{"party":{"name":"Smoke","size":2},"now":1160}'

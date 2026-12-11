@@ -2,10 +2,10 @@
 
 Every instruction I gave Claude Code while building this project, in order and unedited. Auto-extracted from the local session transcripts by `export_prompts.py`.
 
-- Prompts: **26**
+- Prompts: **27**
 - First: `2026-12-11T09:11:21.774Z`
-- Last: `2026-12-11T11:46:43.406Z`
-- Generated: `2026-12-11 17:20:44 IST`
+- Last: `2026-12-11T11:50:56.580Z`
+- Generated: `2026-12-11 17:24:13 IST`
 
 ---
 
@@ -708,4 +708,12 @@ yes fix it
 
 ```text
 and how the AI is used in here i didnt get what will be usp of our project can you add one usp so that our project will stand out ?
+```
+
+## 27. `2026-12-11T11:50:56.580Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+can we sort the table structure a little isntead of using 10-12 tables keep only 8-10 tables in total and then it will look good and best?
 ```

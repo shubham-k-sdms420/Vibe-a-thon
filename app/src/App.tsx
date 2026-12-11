@@ -513,10 +513,17 @@ function FloorPlan({
                         relative overflow-hidden h-full min-h-[480px]
                         shadow-[0_1px_2px_rgba(37,37,37,.04)]">
       <div className="absolute inset-0 px-2 pt-4 pb-12">
-        {(['Window', 'Main', 'Patio', 'Bar'] as const).map((s, i) => (
-          <div key={s}
-            className="absolute top-2 text-[10px] uppercase tracking-widest text-muted"
-            style={{ left: `${[5, 28, 72, 88][i]}%` }}>{s}</div>
+        {/* Zone labels sit with their own tables, not in a single top row —
+            the bar is one stool at the back, not a column header. */}
+        {([
+          { name: 'Window', x: 8, y: 5 },
+          { name: 'Main', x: 35, y: 5 },
+          { name: 'Patio', x: 81, y: 5 },
+          { name: 'Bar', x: 57, y: 61 },
+        ]).map(z => (
+          <div key={z.name}
+            className="absolute text-[10px] uppercase tracking-widest text-muted/70"
+            style={{ left: `${z.x}%`, top: `${z.y}%` }}>{z.name}</div>
         ))}
 
         {tables.map(t => {
