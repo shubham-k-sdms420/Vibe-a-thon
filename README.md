@@ -184,6 +184,22 @@ lower, that the reset buffer counts as well as the meal, that two tables are
 only pushed together when no single table fits, and that a wait estimate comes
 from when the current party actually leaves.
 
+## Usability
+
+The host stand is a touchscreen in a narrow corridor, used by someone holding
+menus and talking to a guest. That shaped the interface more than any style
+choice:
+
+- **Finger-sized targets.** Tables are big enough to hit without looking.
+- **Nothing scrolls.** The whole floor, the queue and the bookings fit one
+  screen. A host should never hunt for a table that scrolled off.
+- **Choosing dims the noise.** Tap a party and every table that cannot take
+  them fades, so the handful that can are the only bright things on screen.
+- **Seats are dots, not numbers.** Capacity and how full a table is read at a
+  glance, without parsing "4/6".
+- **A legend.** Colour-coded floors are useless if you have to be told what
+  amber means.
+
 ## Try this in the demo
 
 1. Click **Thomas · 4** in the queue → suggests **M2**, exact fit, and lists

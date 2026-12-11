@@ -22,8 +22,8 @@ export const TABLES: Table[] = [
   t('P1', 'P1', 4, 'Patio', 78, 18, ['P2']),
   t('P2', 'P2', 4, 'Patio', 78, 42, ['P1']),
   t('P3', 'P3', 6, 'Patio', 78, 68),
-  t('B1', 'B1', 2, 'Bar', 95, 14),
-  t('B2', 'B2', 2, 'Bar', 95, 34),
+  t('B1', 'B1', 2, 'Bar', 91, 14),
+  t('B2', 'B2', 2, 'Bar', 91, 34),
 ]
 
 const party = (name: string, size: number, tags: string[] = [], notes?: string) =>

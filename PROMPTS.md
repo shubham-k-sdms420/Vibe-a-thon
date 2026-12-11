@@ -2,10 +2,10 @@
 
 Every instruction I gave Claude Code while building this project, in order and unedited. Auto-extracted from the local session transcripts by `export_prompts.py`.
 
-- Prompts: **10**
+- Prompts: **14**
 - First: `2026-12-11T09:11:21.774Z`
-- Last: `2026-12-11T11:01:09.206Z`
-- Generated: `2026-12-11 16:39:49 IST`
+- Last: `2026-12-11T11:20:22.679Z`
+- Generated: `2026-12-11 16:53:29 IST`
 
 ---
 
@@ -178,4 +178,36 @@ file:///home/stark/Screenshots/Screenshot%20from%202026-12-11%2015-16-04.png thi
 
 ```text
 Topic : Design a solution to improve restaurant table reservations and seating management. hey buddy this is my ps. okay so now we design a user friendly webapplication if we need ai to design it we can use obviously...alright. as you said i am copying the complete ps. for your reference....
+```
+
+## 11. `2026-12-11T11:13:33.384Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+okay now whats next ?? are we done iwth db ? backend devleopment and the frontend development whats pending ??
+```
+
+## 12. `2026-12-11T11:14:46.419Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+yes we need a complete development and keep a hard rule ....everything you explain me ...explain me in plain english language ....
+```
+
+## 13. `2026-12-11T11:14:59.524Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+keep a hard rule man talk alwatys in caveman mode
+```
+
+## 14. `2026-12-11T11:20:22.679Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+make UI more user friendly and easy to use buddy
 ```
