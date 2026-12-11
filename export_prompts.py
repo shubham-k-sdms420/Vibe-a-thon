@@ -16,6 +16,79 @@ NOISE = re.compile(
 STRIP_TAGS = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 
 # Never let a pasted credential reach PROMPTS.md.
+AI_SECTION = """# AI tools and prompts — Maitre
+
+How AI was used to build this, and how AI is used inside the product. Part 2
+is the complete, unedited list of every prompt I typed.
+
+---
+
+# Part 1 — the AI used
+
+## Building it
+
+| What | Which | Used for |
+|---|---|---|
+| Agent | **Claude Code** (CLI) | All of the build: code, tests, debugging, refactors |
+| Model | **Claude Opus 5** | The whole session; Fable is not allowed under the rules |
+| MCP — Playwright | browser automation | Driving the real UI to find bugs, and every screenshot in `docs/` |
+| MCP — Context7 | live library docs | Recharts and Tailwind v4 APIs, rather than trusting stale memory |
+| MCP — chrome-devtools | console and network | Debugging the front end |
+| MCP — shadcn | component registry | Looked at, not used; the UI is hand-written |
+| Skill — dataviz | chart method + palette validator | Chose the chart forms and **proved** the colours are colourblind-safe |
+
+### Things AI got wrong, and how I caught them
+
+Worth saying plainly, because it is the honest part of "using AI well":
+
+- It first wrote the prompt extractor in bash. Multi-line prompts broke it and
+  it reported 92 prompts that did not exist. Rewritten in Python.
+- Its first chart palette **failed** the accessibility validator twice. The
+  numbers, not taste, settled it: final pair is `#0b8457` + `#D98262`.
+- It thought `claude-3.5-sonnet` was a current OpenRouter model. It is not.
+  The live model list settled that too.
+- Playwright caught a blocking message that contradicted itself, and a table
+  that looked seatable but would have been refused by the server.
+
+The pattern: **the model proposes, a check decides.** 28 automated tests, a
+palette validator, and a real browser.
+
+## Inside the product
+
+Two places, both deliberately narrow.
+
+**1. Reading plain English.** `Sharma, 4, 8pm, birthday` becomes a structured
+booking. A time in the text makes it a reservation; no time makes it a walk-in.
+
+**2. The shift brief.** Press *Brief me* and the floor reads itself back as the
+two or three things that need the host now.
+
+The split is the point: **the engine computes every fact, the model only picks
+which ones matter and phrases them.** The model is handed calculated statements,
+never the raw floor, so it cannot invent a table or a time.
+
+Model: `anthropic/claude-haiku-5.5` via **OpenRouter**, called only from the
+server. The key lives in `.env`, which is gitignored and never shipped to the
+browser.
+
+> One real bug: the brief returned nothing at all on the first attempt. Haiku
+> was spending its whole token budget on internal reasoning and emitting empty
+> content. Reasoning is switched off for that call — the engine has already
+> done the reasoning.
+
+### Where AI is deliberately NOT used
+
+**No seating decision is made by a model.** Which table, which tables are
+excluded and why, how long a wait is, every number on the Insights tab — all of
+it is ordinary code in `app/src/engine.ts`, and all of it is unit tested.
+
+That is a choice, not a shortcut. A host needs the same answer twice for the
+same floor, and needs to see the reason. A model gives neither guarantee.
+
+---
+
+"""
+
 SECRETS = [
     (re.compile(r"sk-or-v1-[A-Za-z0-9]{16,}"),            "sk-or-v1-<REDACTED>"),
     (re.compile(r"sk-ant-[A-Za-z0-9_\-]{16,}"),           "sk-ant-<REDACTED>"),
@@ -91,7 +164,8 @@ def main():
 
     now = datetime.datetime.now().astimezone()
     with open(out, "w", encoding="utf-8") as fh:
-        fh.write("# Prompt Log\n\n")
+        fh.write(AI_SECTION)
+        fh.write("# Part 2 — the prompt log\n\n")
         fh.write("Every instruction I gave Claude Code while building this project, in order "
                  "and unedited. Auto-extracted from the local session transcripts by "
                  "`export_prompts.py`.\n\n")

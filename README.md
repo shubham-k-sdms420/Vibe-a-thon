@@ -297,56 +297,74 @@ choice:
 
 ## Try this in the demo
 
-1. Click **Thomas · 4** in the queue → suggests **M2**, exact fit, and lists
-   why M4 and P1 were rejected.
-2. Click **Gupta · 6** → *nothing* is available without breaking a booking.
+1. Press **Brief me** → the floor reads itself back as the two or three things
+   that need the host now.
+2. Click **Thomas · 4** in the queue → suggests **W3**, an exact fit, and lists
+   why **M2** and **P1** were rejected: both are booked, and a party of four
+   would still be sitting there.
+3. Click **Gupta · 6** → *nothing* is available without breaking a booking.
    The refusal is the feature.
-3. Drag the **service clock** to 20:30 → tables go overdue, bookings turn red.
-4. Type `Kapoor, 4 people, 9pm, anniversary` → becomes a 21:00 booking, and the
-   engine picks a table free *at 21:00*, not one free now.
-5. Type `a couple just walked in, no booking` → no time, so it joins the queue
+4. Click **P2** (Khan's six) → **Party has left** → confirm. Click **Gupta**
+   again: he fits now. Freeing a table re-reads the whole queue.
+5. **+ take a booking** → a name, 4 people, 20:30 → the engine holds a table
+   that is free *at 20:30*, not one free now.
+6. Type `Kapoor, 4 people, 9pm, anniversary` in the queue box → becomes a 21:00
+   booking. Type `a couple just walked in` → no time, so it joins the queue
    instead. Same box, same model, different outcome.
-6. **Open a second browser window side by side.** Seat a party in one; it
+7. Drag the **service clock** to 20:30 → tables go overdue, bookings turn red,
+   waiting parties turn ready. Nothing is replayed; it is all recomputed.
+8. **Insights** → the bottom chart names the tables that earned nothing.
+9. **Open a second browser window side by side.** Seat a party in one; it
    appears in the other within a couple of seconds. Try to seat the *same*
    party in both and the slower window is refused, by name.
-7. Hit **reset** in the header to put the service back to 19:20.
+10. Hit **reset** in the header to put the service back to 19:20.
 
-## How AI is used, and where it is not
+## AI: how it was used, and where it is not
 
-Two places, both narrow on purpose:
+The full write-up, together with every prompt I typed, is in
+**[PROMPTS.md](PROMPTS.md)**. In short:
+
+**Built with** Claude Code on Claude Opus 5, with four MCP servers wired up
+before the event — Playwright (drove the real UI and took every screenshot),
+Context7 (live Recharts and Tailwind v4 docs), chrome-devtools, shadcn — plus
+the dataviz skill's palette validator.
+
+**Inside the product**, AI does exactly two things, both narrow on purpose:
 
 1. **Intake.** `Sharma, 4, 8pm, birthday` becomes a structured booking. A time
-   in the text makes it a reservation, no time makes it a walk-in.
-2. **The shift brief.** The model is given facts the engine already computed
-   and asked which two or three matter. It never sees the raw floor.
+   in the text makes it a reservation; no time makes it a walk-in.
+2. **The shift brief.** *Brief me* reads the floor back as the two or three
+   things that need the host now.
 
-Everything that decides anything — which table, which are excluded, how long a
-wait is, every number on the Insights tab — is ordinary code in `engine.ts`,
-and is unit tested. **No seating decision is made by a model.** That is not a
-limitation I ran out of time to fix; a host needs the same answer twice for the
-same floor, and needs to see why.
+The engine computes every fact; the model only picks which ones matter and
+phrases them. It is handed calculated statements, never the raw floor, so it
+cannot invent a table or a time.
 
-One practical note: the first version of the brief returned nothing every time.
-The model was spending its entire token budget on internal reasoning and
-emitting empty content. Reasoning is now switched off for that call — the
-engine has already done the reasoning.
+**Where AI is deliberately not used:** no seating decision is made by a model.
+Which table, which are excluded and why, how long a wait is, every number on
+the Insights tab — ordinary code in `engine.ts`, unit tested. A host needs the
+same answer twice for the same floor, and needs to see the reason.
 
-## How I used AI
+### What AI got wrong, and what caught it
 
-Claude Code (Opus 5) with four MCP servers, configured before the event:
+- Its first chart palette **failed** the accessibility validator twice. The
+  numbers settled it, not taste.
+- The API happily sat a party of 6 at a 4-seat table — the guard checked
+  *blocked* options but not whether the table was an option at all. A curl
+  smoke test caught it.
+- A blocking message contradicted itself: "needs it until 20:40" while
+  rejecting a 20:45 booking, hiding the 10-minute reset. Playwright caught it.
+- The UI left a 2-seat table lit and tappable for a party of 4, which the
+  server would then refuse. Caught driving the real browser.
+- The brief returned nothing at all at first: the model spent its whole token
+  budget on internal reasoning. Reasoning is off for that call now.
 
-| | what it did |
-|---|---|
-| **playwright** | drove the running app, screenshotted it, and caught a wrong explanation string — the blocking message said "needs it until 20:40" while rejecting a 20:45 booking, hiding the 10-minute reset |
-| **dataviz validator** | rejected the chart palette I picked by eye, and gave me one that passes for colour-blind readers |
-| **sqlite + curl checks** | caught a real bug the browser could not: the API happily sat a party of 6 at a 4-seat table, because the guard only checked *blocked* options and not whether the table was a valid option at all |
-| **context7** | current library docs instead of a stale guess at the Tailwind v4 setup |
-| **shadcn** / **chrome-devtools** | wired up, not needed in the end |
+The pattern throughout: **the model proposes, a check decides** — 28 automated
+tests, a palette validator, and a real browser.
 
-What I delegated: scaffolding, layout, the repetitive React. What I decided
-myself: that hard constraints must be exclusions rather than penalties, that
-rejected options have to be visible, and what to cut.
+What I delegated: scaffolding, layout, the repetitive React. What I decided:
+that hard constraints must be exclusions rather than penalties, that rejected
+options have to be visible, and what to cut.
 
-Full unedited prompt log: [PROMPTS.md](PROMPTS.md). Secrets are redacted
-automatically by `export_prompts.py` — a key pasted into chat would otherwise
-have ended up in this repo.
+Secrets are redacted automatically by `export_prompts.py` — a key pasted into
+chat would otherwise have ended up in this repo.
