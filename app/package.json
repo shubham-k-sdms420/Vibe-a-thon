@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:all": "concurrently -n api,web -c cyan,green \"npm --prefix ../server start\" \"vite\""
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "concurrently": "^10.1.0",
     "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

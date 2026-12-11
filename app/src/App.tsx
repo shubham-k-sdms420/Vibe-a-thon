@@ -1,24 +1,42 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Clock, Users, Sparkles, AlertTriangle, Check, Loader2, Plus,
+  Clock, Users, Sparkles, AlertTriangle, Check, Loader2, Plus, RotateCcw, WifiOff,
 } from 'lucide-react'
 import type { Reservation, Seating, Table, WaitEntry } from './types'
 import {
-  fmt, occupancy, predictTurn, rankTables, waitlistBoard,
+  fmt, occupancy, rankTables, waitlistBoard,
 } from './engine'
-import { RESERVATIONS, SEATINGS, SERVICE_START, TABLES, WAITLIST } from './seed'
+import { api, type FloorState } from './api'
 
 type Focus = { kind: 'wait'; id: string } | { kind: 'table'; id: string } | null
 
 export default function App() {
-  const [now, setNow] = useState(SERVICE_START)
-  const [seatings, setSeatings] = useState<Seating[]>(SEATINGS)
-  const [reservations, setReservations] = useState<Reservation[]>(RESERVATIONS)
-  const [waitlist, setWaitlist] = useState<WaitEntry[]>(WAITLIST)
+  const [state, setState] = useState<FloorState | null>(null)
+  const [now, setNow] = useState(0)
   const [focus, setFocus] = useState<Focus>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [offline, setOffline] = useState(false)
 
-  const tables: Table[] = TABLES
+  // The server owns the floor. Poll so a second host stand shows up here.
+  const refresh = useCallback(async (first = false) => {
+    try {
+      const s = await api.state()
+      setState(s)
+      if (first) setNow(s.serviceStart)
+      setOffline(false)
+    } catch { setOffline(true) }
+  }, [])
+
+  useEffect(() => { refresh(true) }, [refresh])
+  useEffect(() => {
+    const t = setInterval(() => refresh(), 2500)
+    return () => clearInterval(t)
+  }, [refresh])
+
+  const tables: Table[] = state?.tables ?? []
+  const seatings: Seating[] = state?.seatings ?? []
+  const reservations: Reservation[] = state?.reservations ?? []
+  const waitlist: WaitEntry[] = state?.waitlist ?? []
 
   // Parties whose predicted turn has elapsed — the table is probably free.
   const overdue = seatings.filter(s => now >= s.seatedAt + s.predictedTurn)
@@ -42,16 +60,16 @@ export default function App() {
 
   function say(m: string) { setToast(m); setTimeout(() => setToast(null), 3200) }
 
-  function seat(entryId: string, tableIds: string[]) {
+  async function seat(entryId: string, tableIds: string[]) {
     const w = waitlist.find(x => x.id === entryId)
     if (!w) return
-    setSeatings(s => [...s, {
-      id: crypto.randomUUID(), tableIds, party: w.party,
-      seatedAt: now, predictedTurn: predictTurn(w.party.size),
-    }])
-    setWaitlist(l => l.filter(x => x.id !== entryId))
-    setFocus(null)
-    say(`${w.party.name} seated at ${tableIds.join('+')}`)
+    try {
+      // The server re-checks and can refuse — another host stand may have
+      // taken this table a second ago.
+      setState(await api.seat(entryId, tableIds, now))
+      setFocus(null)
+      say(`${w.party.name} seated at ${tableIds.join('+')}`)
+    } catch (e: any) { say(`refused — ${e.message}`) }
   }
 
   /**
@@ -59,22 +77,22 @@ export default function App() {
    * engine, but evaluate the floor *at the reservation time* rather than now —
    * so the table we hold is one that is genuinely free then.
    */
-  function book(party: any, at: number) {
-    const pick = rankTables(party.size, at, tables, seatings, reservations)
-      .find(c => !c.blocked)
-    setReservations(r => [...r, {
-      id: crypto.randomUUID(), party, time: at,
-      status: 'booked' as const, tableIds: pick?.tableIds,
-    }])
-    say(pick
-      ? `${party.name} booked ${fmt(at)} on ${pick.tableIds.join('+')}`
-      : `${party.name} booked ${fmt(at)} — no table free, needs a manual fix`)
+  async function book(party: any, at: number) {
+    try {
+      const r = await api.book(party, at)
+      setState(r)
+      say(r.assigned
+        ? `${party.name} booked ${fmt(at)} on ${r.assigned.join('+')}`
+        : `${party.name} booked ${fmt(at)} — no table free, needs a manual fix`)
+    } catch (e: any) { say(e.message) }
   }
 
-  function clearTable(seatingId: string) {
+  async function clearTable(seatingId: string) {
     const s = seatings.find(x => x.id === seatingId)
-    setSeatings(l => l.filter(x => x.id !== seatingId))
-    if (s) say(`${s.party.name} left — ${s.tableIds.join('+')} free`)
+    try {
+      setState(await api.clear(seatingId))
+      if (s) say(`${s.party.name} left — ${s.tableIds.join('+')} free`)
+    } catch (e: any) { say(e.message) }
   }
 
   // Next booking per table, used for the "booked at" warning on the floor.
@@ -87,7 +105,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Header now={now} setNow={setNow} occ={occ} overdue={overdue.length} />
+      <Header
+        now={now} setNow={setNow} occ={occ} overdue={overdue.length}
+        state={state} offline={offline}
+        onReset={async () => {
+          try { const s = await api.reset(); setState(s); setNow(s.serviceStart); say('floor reset') }
+          catch (e: any) { say(e.message) }
+        }}
+      />
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 p-4 min-h-0">
         <FloorPlan
@@ -109,13 +134,19 @@ export default function App() {
           <Waitlist
             board={board} activeId={focus?.kind === 'wait' ? focus.id : null}
             onFocus={id => setFocus({ kind: 'wait', id })}
-            onAdd={(p, q) => setWaitlist(l => [...l, {
-              id: crypto.randomUUID(), party: p, addedAt: now, quotedWait: q,
-            }])}
+            onAdd={async (p, q) => {
+              try { setState(await api.addWalkIn(p, now, q)) }
+              catch (e: any) { say(e.message) }
+            }}
             onBook={book}
             now={now}
           />
-          <Bookings reservations={reservations} now={now} setReservations={setReservations} />
+          <Bookings
+            reservations={reservations} now={now}
+            onNoShow={async id => {
+              try { setState(await api.noShow(id)) } catch (e: any) { say(e.message) }
+            }}
+          />
         </aside>
       </main>
 
@@ -129,23 +160,30 @@ export default function App() {
 
 /* ───────────────────────── header ───────────────────────── */
 
-function Header({ now, setNow, occ, overdue }: {
+function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
   now: number; setNow: (n: number) => void
   occ: ReturnType<typeof occupancy>; overdue: number
+  state: FloorState | null; offline: boolean; onReset: () => void
 }) {
   return (
     <header className="border-b border-[--color-edge] bg-[--color-panel] px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Tablekeeper</h1>
-          <p className="text-xs text-slate-400">Host stand · Friday dinner</p>
+          <p className="text-xs text-slate-400">
+            {offline
+              ? <span className="text-rose-400 flex items-center gap-1">
+                  <WifiOff size={11} /> floor api offline — run npm run dev:all
+                </span>
+              : `Host stand · Friday dinner · ${state?.tables.length ?? 0} tables`}
+          </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Clock size={16} className="text-slate-400" />
           <span className="font-mono text-2xl tabular-nums">{fmt(now)}</span>
           <input
-            type="range" min={SERVICE_START} max={23 * 60} step={5}
+            type="range" min={state?.serviceStart ?? 0} max={23 * 60} step={5}
             value={now} onChange={e => setNow(+e.target.value)}
             className="w-44 accent-emerald-400"
             title="Scrub the service clock"
@@ -161,6 +199,13 @@ function Header({ now, setNow, occ, overdue }: {
             tone={occ.wasted > 6 ? 'bad' : occ.wasted > 3 ? 'warn' : 'ok'}
           />
           <Stat label="tables overdue" value={`${overdue}`} tone={overdue ? 'warn' : 'ok'} />
+          <button
+            onClick={onReset}
+            title="put the demo floor back to the start of service"
+            className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200
+                       border border-[--color-edge] rounded px-2 py-1.5">
+            <RotateCcw size={12} /> reset
+          </button>
         </div>
       </div>
     </header>
@@ -455,9 +500,9 @@ function Waitlist({ board, activeId, onFocus, onAdd, onBook, now }: {
 
 /* ───────────────────────── bookings ───────────────────────── */
 
-function Bookings({ reservations, now, setReservations }: {
+function Bookings({ reservations, now, onNoShow }: {
   reservations: Reservation[]; now: number
-  setReservations: (f: (r: Reservation[]) => Reservation[]) => void
+  onNoShow: (id: string) => void
 }) {
   const upcoming = reservations
     .filter(r => r.status === 'booked')
@@ -488,8 +533,7 @@ function Bookings({ reservations, now, setReservations }: {
               </span>
               {late && (
                 <button
-                  onClick={() => setReservations(rs => rs.map(x =>
-                    x.id === r.id ? { ...x, status: 'noshow' as const } : x))}
+                  onClick={() => onNoShow(r.id)}
                   className="text-[10px] text-rose-300 hover:text-rose-200 underline">
                   no-show
                 </button>
