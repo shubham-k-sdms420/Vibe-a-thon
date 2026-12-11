@@ -2,10 +2,10 @@
 
 Every instruction I gave Claude Code while building this project, in order and unedited. Auto-extracted from the local session transcripts by `export_prompts.py`.
 
-- Prompts: **14**
+- Prompts: **16**
 - First: `2026-12-11T09:11:21.774Z`
-- Last: `2026-12-11T11:20:22.679Z`
-- Generated: `2026-12-11 16:53:29 IST`
+- Last: `2026-12-11T11:24:01.842Z`
+- Generated: `2026-12-11 16:57:01 IST`
 
 ---
 
@@ -210,4 +210,20 @@ keep a hard rule man talk alwatys in caveman mode
 
 ```text
 make UI more user friendly and easy to use buddy
+```
+
+## 15. `2026-12-11T11:23:49.328Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+hey buddy change UI it is looking the similar to everyone it should look attractive
+```
+
+## 16. `2026-12-11T11:24:01.842Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+now focus on the backend and then we go with the frontend dev
 ```

@@ -212,6 +212,10 @@ choice:
   glance, without parsing "4/6".
 - **A legend.** Colour-coded floors are useless if you have to be told what
   amber means.
+- **It looks like a dining room, not a dashboard.** Warm charcoal, brass and
+  candle-amber over a faint parquet grid. This is not decoration: the host
+  glances at this screen between conversations, in a dim room, and a cold blue
+  admin panel is both harder on the eyes and harder to read at a glance.
 
 ## Try this in the demo
 
