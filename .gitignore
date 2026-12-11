@@ -1,0 +1,30 @@
+# deps
+node_modules/
+.pnpm-store/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# build
+dist/
+build/
+.vite/
+.next/
+*.tsbuildinfo
+
+# secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# local
+.DS_Store
+*.log
+.cache/
+coverage/
+.pytest_cache/
