@@ -5,6 +5,10 @@ Built in 90 minutes for the Stark Vibe-a-thon, 11 December 2026.
 
 ![floor](docs/floor.png)
 
+Tap any table for its details — and a confirmation before anything destructive:
+
+![table detail](docs/table-detail.png)
+
 ![insights](docs/insights.png)
 
 ---
@@ -59,6 +63,8 @@ I had 90 minutes and no customer to ask, so I fixed these and moved on:
   becomes a **walk-in**
 - A scrubbable service clock, so the whole evening can be demonstrated in 20 seconds
 - Booking list with late / no-show flagging
+- Tap any table for a detail panel: who is sitting there, when they should
+  leave, what is booked next — and a confirmation before clearing them
 - An **Insights** tab: where the night's capacity actually went
 
 **Out, on purpose:**
@@ -200,12 +206,12 @@ owner asks on Monday: where did the night's capacity actually go?
 Every number is derived from the same floor state the host is looking at. There
 is no separate analytics store, so the dashboard cannot disagree with the room.
 
-**On the chart colours:** the two series are slots 4 and 3 of a standard
-categorical ramp, stepped for a dark surface and then *checked with a
-validator* rather than eyeballed — lightness band, chroma floor, contrast, and
-colour-blind separation (normal-vision ΔE 21.1, worst-case CVD ΔE 11.1). My
-first instinct, the brass and sage already used elsewhere in the app, failed:
-ΔE 12.1, below the readable floor even for full colour vision.
+**On the chart colours:** they were *checked with a validator* rather than
+eyeballed — lightness band, chroma floor, contrast against the surface, and
+colour-blind separation. Two picks failed before one passed. The brand green
+itself (`#174D3A`) fails the chroma floor as a chart mark — it reads as grey —
+so marks use a stepped `#0b8457` while the darker green stays for text and
+chrome. The pair that ships passes all six checks.
 
 ## Tests
 
@@ -246,11 +252,14 @@ choice:
 - **Seats are dots, not numbers.** Capacity and how full a table is read at a
   glance, without parsing "4/6".
 - **A legend.** Colour-coded floors are useless if you have to be told what
-  amber means.
-- **It looks like a dining room, not a dashboard.** Warm charcoal, brass and
-  candle-amber over a faint parquet grid. This is not decoration: the host
-  glances at this screen between conversations, in a dim room, and a cold blue
-  admin panel is both harder on the eyes and harder to read at a glance.
+  amber means. Four reserved states, four colours: available, occupied, needs
+  clearing, reserved soon.
+- **Destructive actions ask first.** Clearing a table wipes a party off the
+  floor. The panel names the table and the party before it will do it — on a
+  touchscreen in a busy corridor, the wrong tap is a matter of time.
+- **It looks like a restaurant product, not an admin template.** Deep forest
+  green, warm cream and soft terracotta on off-white, over a faint parquet
+  grid, with rounded cards and restrained shadows.
 
 ## Try this in the demo
 

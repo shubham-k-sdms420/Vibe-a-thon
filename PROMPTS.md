@@ -2,10 +2,10 @@
 
 Every instruction I gave Claude Code while building this project, in order and unedited. Auto-extracted from the local session transcripts by `export_prompts.py`.
 
-- Prompts: **19**
+- Prompts: **20**
 - First: `2026-12-11T09:11:21.774Z`
-- Last: `2026-12-11T11:30:16.308Z`
-- Generated: `2026-12-11 17:02:42 IST`
+- Last: `2026-12-11T11:32:52.535Z`
+- Generated: `2026-12-11 17:08:51 IST`
 
 ---
 
@@ -380,4 +380,284 @@ Restaurant host-stand insights tab: bar chart of covers by hour, table utilisati
 
 ```text
 make a application start uo scriot so that we can test it live alright ??
+```
+
+## 20. `2026-12-11T11:32:52.535Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+<pasted_content id="5cbd">
+# Project: Smart Restaurant Reservation & Seating Management System
+
+Act as a senior UI/UX designer and frontend developer. Design and develop a modern, premium, user-friendly web application for a **Smart Restaurant Table Reservation and Seating Management System**.
+
+The primary goal is to simplify restaurant reservations, optimize table allocation, reduce customer waiting times, and provide restaurant staff with a real-time overview of seating availability.
+
+## 1. Design Direction
+
+Create a visually appealing, modern SaaS dashboard with:
+
+- Clean, minimal, and premium aesthetics.
+- Warm restaurant-inspired color palette.
+- Excellent typography and visual hierarchy.
+- Rounded cards, subtle shadows, and smooth transitions.
+- Intuitive navigation and easy-to-understand icons.
+- Responsive design for desktop, tablet, and mobile.
+- Avoid unnecessary visual clutter.
+- Make every interaction simple and understandable.
+
+Suggested color palette:
+- Primary: Deep Forest Green (#174D3A)
+- Secondary: Warm Cream (#F8F5EF)
+- Accent: Soft Terracotta (#D98262)
+- Background: Off-white (#FAFAF7)
+- Success: #2E9D68
+- Warning: #E6A23C
+- Danger: #D9534F
+- Text: Dark Charcoal (#252525)
+
+The application should look like a polished commercial restaurant management product, not a basic admin template.
+
+## 2. Application Layout
+
+Create a responsive dashboard with a left sidebar and a main content area.
+
+### Sidebar Navigation
+Include:
+- Dashboard
+- Reservations
+- Floor Plan
+- Tables & Seating
+- Waiting List
+- Customers
+- Analytics & Reports
+- Settings
+
+At the bottom:
+- Restaurant profile
+- Staff account
+- Logout
+
+Use intuitive Lucide icons and highlight the currently selected navigation item.
+
+## 3. Dashboard Overview
+
+Create an informative dashboard displaying:
+
+Top summary cards:
+- Today's Reservations
+- Available Tables
+- Occupied Tables
+- Waiting Customers
+- Average Table Turnover
+
+Each card should have an appropriate icon, prominent number, and a small trend indicator where relevant.
+
+Below the summary cards, include:
+
+**Today's Reservation Schedule**
+- Display reservations in a clean timeline or table format.
+- Customer name.
+- Reservation time.
+- Number of guests.
+- Assigned table.
+- Reservation status.
+
+**Live Restaurant Overview**
+- Visual summary of available, occupied, reserved, and cleaning tables.
+- Use clear color indicators.
+
+**Upcoming Reservations**
+- Show the next few bookings with customer details and timing.
+
+## 4. Reservation Management
+
+Create a dedicated reservation management page.
+
+Features:
+- View all reservations.
+- Search by customer name or phone number.
+- Filter by date, time, status, and guest count.
+- Switch between List View and Calendar View.
+- Add New Reservation button.
+
+Reservation form should contain:
+- Customer name.
+- Phone number.
+- Email address (optional).
+- Reservation date.
+- Reservation time.
+- Number of guests.
+- Preferred seating (Indoor / Outdoor / Window).
+- Special requests.
+- Reservation notes.
+
+Reservation statuses:
+- Confirmed
+- Pending
+- Seated
+- Completed
+- Cancelled
+- No-show
+
+Use visually distinguishable status labels.
+
+## 5. Interactive Restaurant Floor Plan
+
+This is one of the most important sections of the application.
+
+Create a visual restaurant floor plan with tables represented as interactive elements.
+
+Include:
+- Different table shapes (round and rectangular).
+- Different table capacities (2, 4, 6, 8 guests).
+- Indoor and outdoor seating areas.
+- Clearly visible table numbers.
+- Current table status.
+
+Color indicators:
+- Green: Available
+- Red: Occupied
+- Blue: Reserved
+- Orange: Needs Cleaning
+
+When clicking a table, open a side panel or modal showing:
+- Table number.
+- Seating capacity.
+- Current status.
+- Assigned reservation.
+- Customer name.
+- Guest count.
+- Reservation time.
+- Expected departure time.
+
+Provide actions:
+- Assign Reservation
+- Mark as Occupied
+- Mark as Available
+- Mark as Needs Cleaning
+- View Details
+
+Allow staff to change table assignments through a simple interaction.
+
+## 6. Table & Seating Management
+
+Create a table management section where restaurant administrators can:
+
+- Add new tables.
+- Edit table details.
+- Remove tables.
+- Define seating capacity.
+- Assign seating areas.
+- Set table availability.
+- Combine tables for larger groups.
+- View table utilization.
+
+Display tables in a clean card or grid layout.
+
+## 7. Waiting List Management
+
+Build a waiting list interface for walk-in customers.
+
+Display:
+- Customer name.
+- Number of guests.
+- Arrival time.
+- Estimated waiting time.
+- Contact number.
+- Queue position.
+- Waiting status.
+
+Actions:
+- Add to Waiting List.
+- Assign Table.
+- Notify Customer.
+- Remove from Queue.
+
+Use clear visual indicators for customers who have been waiting longer.
+
+## 8. Customer Management
+
+Create a customer database interface.
+
+Display:
+- Customer name.
+- Phone number.
+- Email.
+- Total reservations.
+- Last visit.
+- Customer preferences.
+- Special occasions.
+- Reservation history.
+
+Include search, filters, and customer profile details.
+
+## 9. Analytics & Reports
+
+Create a modern analytics dashboard with charts and visual insights.
+
+Include:
+- Daily and weekly reservation trends.
+- Peak dining hours.
+- Table occupancy percentage.
+- Average waiting time.
+- Table turnover rate.
+- Cancellation and no-show rates.
+- Most popular seating preferences.
+
+Use clean, readable charts and summary cards.
+
+## 10. User Experience & Interactions
+
+The interface must feel functional and interactive.
+
+Implement:
+- Smooth navigation between pages.
+- Search and filtering.
+- Working modal dialogs.
+- Add/Edit/Delete reservation interactions.
+- Interactive table selection.
+- Confirmation dialogs before destructive actions.
+- Toast notifications after successful actions.
+- Loading states and empty states.
+- Responsive sidebar.
+- Clear form validation.
+- Realistic sample restaurant data.
+
+Use mock data initially if no backend is available. Structure the frontend so that API integration can be added later without redesigning the application.
+
+## 11. Technical Requirements
+
+Preferred frontend stack:
+- React.js
+- TypeScript
+- Tailwind CSS
+- Shadcn UI
+- Lucide React icons
+- Recharts for analytics
+- React Router for navigation
+
+Organize the code into reusable components.
+
+Maintain a consistent design system across all pages.
+
+Keep the components modular, maintainable, and scalable.
+
+## 12. Final Design Expectations
+
+The final application should feel like a real restaurant operations platform.
+
+Prioritize:
+1. Excellent UI/UX.
+2. Easy reservation creation and management.
+3. Interactive visual floor plan.
+4. Clear real-time seating status.
+5. Fast access to important restaurant operations.
+6. Consistent design across all pages.
+
+Do not create a generic dashboard with only static cards. Build a cohesive, visually polished, interactive frontend with realistic sample data and meaningful user interactions.
+
+Start by
+</pasted_content id="5cbd">
 ```

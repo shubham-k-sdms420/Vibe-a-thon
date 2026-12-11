@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Clock, Sparkles, AlertTriangle, Check, Loader2, Plus, RotateCcw, WifiOff,
-  LayoutGrid, BarChart3,
+  LayoutGrid, BarChart3, X, Users, CalendarClock, Brush, DoorOpen,
 } from 'lucide-react'
 import Insights from './Insights'
 import type { Reservation, Seating, Table, WaitEntry } from './types'
@@ -19,6 +19,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
   const [view, setView] = useState<'floor' | 'insights'>('floor')
+  const [inspect, setInspect] = useState<string | null>(null)
 
   // The server owns the floor. Poll so a second host stand shows up here.
   const refresh = useCallback(async (first = false) => {
@@ -137,7 +138,7 @@ export default function App() {
           suggested={suggested?.tableIds ?? []}
           candidates={candidates}
           nextFor={nextFor}
-          onClear={clearTable}
+          onInspect={setInspect}
           onPick={ids => focus?.kind === 'wait' && seat(focus.id, ids)}
           picking={focus?.kind === 'wait'}
         />
@@ -168,6 +169,17 @@ export default function App() {
         </main>
         )}
       </div>
+
+      {inspect && (
+        <TableDetail
+          table={tables.find(t => t.id === inspect)!}
+          seating={seatings.find(s => s.tableIds.includes(inspect)) ?? null}
+          nextBooking={nextFor(inspect)}
+          now={now}
+          onClose={() => setInspect(null)}
+          onClear={async id => { await clearTable(id); setInspect(null) }}
+        />
+      )}
 
       {toast && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 bg-forest text-white
@@ -236,6 +248,120 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
   )
 }
 
+/**
+ * Tapping a table opens this rather than acting straight away. Clearing a
+ * table is destructive — if the host taps the wrong one, a party is wiped off
+ * the floor — so it asks first and shows what it is about to remove.
+ */
+function TableDetail({ table, seating, nextBooking, now, onClose, onClear }: {
+  table: Table
+  seating: Seating | null
+  nextBooking: Reservation | null
+  now: number
+  onClose: () => void
+  onClear: (seatingId: string) => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const frees = seating ? seating.seatedAt + seating.predictedTurn : 0
+  const over = seating ? now >= frees : false
+
+  const status = seating
+    ? over ? { label: 'Needs clearing', cls: 'bg-warn/20 text-[#8a5a00] border-warn' }
+      : { label: 'Occupied', cls: 'bg-bad/12 text-bad border-bad/60' }
+    : nextBooking && nextBooking.time - now <= 60
+      ? { label: 'Reserved soon', cls: 'bg-blue/12 text-blue border-blue/60' }
+      : { label: 'Available', cls: 'bg-ok/12 text-ok border-ok/60' }
+
+  return (
+    <div className="fixed inset-0 z-30 flex justify-end bg-ink/25" onClick={onClose}>
+      <div
+        onClick={e => e.stopPropagation()}
+        className="w-[360px] h-full bg-surface border-l border-line p-5 overflow-y-auto
+                   shadow-2xl">
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="display text-3xl leading-none">{table.name}</div>
+            <div className="text-xs text-muted mt-1">{table.section} · seats {table.seats}</div>
+          </div>
+          <button onClick={onClose} className="text-muted hover:text-ink p-1" aria-label="close">
+            <X size={18} />
+          </button>
+        </div>
+
+        <span className={`inline-block mt-3 text-xs font-semibold px-2.5 py-1
+                          rounded-full border ${status.cls}`}>
+          {status.label}
+        </span>
+
+        <dl className="mt-5 space-y-3 text-sm">
+          {seating ? (
+            <>
+              <Row icon={<Users size={14} />} k="Party" v={`${seating.party.name} · ${seating.party.size} guests`} />
+              <Row icon={<DoorOpen size={14} />} k="Sat down" v={fmt(seating.seatedAt)} />
+              <Row icon={<CalendarClock size={14} />} k="Expected to leave"
+                v={`${fmt(frees)}${over ? ' — overdue' : ''}`} />
+              {seating.party.tags.length > 0 && (
+                <Row icon={<Sparkles size={14} />} k="Notes" v={seating.party.tags.join(', ')} />
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-muted">Nobody is sitting here.</p>
+          )}
+
+          <Row icon={<CalendarClock size={14} />} k="Next booking"
+            v={nextBooking
+              ? `${fmt(nextBooking.time)} · ${nextBooking.party.name} (${nextBooking.party.size})`
+              : 'none tonight'} />
+        </dl>
+
+        <div className="mt-6 space-y-2">
+          {seating && !confirming && (
+            <button onClick={() => setConfirming(true)}
+              className="w-full flex items-center justify-center gap-2 bg-forest text-white
+                         text-sm font-semibold py-2.5 rounded-lg hover:brightness-125">
+              <Brush size={15} /> Party has left — free this table
+            </button>
+          )}
+
+          {seating && confirming && (
+            <div className="border border-bad/50 bg-bad/8 rounded-lg p-3">
+              <p className="text-sm font-medium">
+                Clear {table.name} and remove {seating.party.name}?
+              </p>
+              <p className="text-xs text-muted mt-1">
+                This takes the party off the floor. It cannot be undone.
+              </p>
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => onClear(seating.id)}
+                  className="flex-1 bg-bad text-white text-sm font-semibold py-2 rounded-lg
+                             hover:brightness-110">
+                  Yes, clear it
+                </button>
+                <button onClick={() => setConfirming(false)}
+                  className="flex-1 border border-line text-sm py-2 rounded-lg hover:bg-cream">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Row({ icon, k, v }: { icon: React.ReactNode; k: string; v: string }) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span className="text-forest mt-0.5">{icon}</span>
+      <div>
+        <dt className="text-[10px] uppercase tracking-wide text-muted">{k}</dt>
+        <dd className="text-sm">{v}</dd>
+      </div>
+    </div>
+  )
+}
+
 function NavTab({ icon, label, active, onClick }: {
   icon: React.ReactNode; label: string; active: boolean; onClick: () => void
 }) {
@@ -266,12 +392,12 @@ function Stat({ label, value, tone = 'ok' }: {
 /* ───────────────────────── floor plan ───────────────────────── */
 
 function FloorPlan({
-  tables, seatings, now, busyIds, suggested, candidates, nextFor, onClear, onPick, picking,
+  tables, seatings, now, busyIds, suggested, candidates, nextFor, onInspect, onPick, picking,
 }: {
   tables: Table[]; seatings: Seating[]; now: number; busyIds: Set<string>
   suggested: string[]; candidates: ReturnType<typeof rankTables>
   nextFor: (id: string) => Reservation | null
-  onClear: (id: string) => void
+  onInspect: (tableId: string) => void
   onPick: (ids: string[]) => void
   picking: boolean
 }) {
@@ -316,18 +442,17 @@ function FloorPlan({
           // While choosing a table, fade everything that is not a real option
           // so the eye lands on the handful that are.
           const dim = picking && (!free || blockedWhy) ? 'opacity-40' : ''
-          const clickable = (picking && free && !blockedWhy) || (!picking && seating)
+          const clickable = picking ? (free && !blockedWhy) : true
 
           return (
             <button
               key={t.id}
-              disabled={picking ? (!free || !!blockedWhy) : !seating}
+              disabled={picking ? (!free || !!blockedWhy) : false}
               onClick={() => {
                 if (picking && free) return onPick([t.id])
-                if (!picking && seating) return onClear(seating.id)
+                if (!picking) return onInspect(t.id)
               }}
-              title={blockedWhy ?? (seating ? 'click to clear this table'
-                : nb ? `next booking ${fmt(nb.time)} · ${nb.party.name}` : 'open')}
+              title={blockedWhy ?? 'tap for table details'}
               style={{ left: `${t.x}%`, top: `${t.y}%` }}
               className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 lift
                           px-3 py-2.5 w-[124px] text-left transition-all
@@ -345,7 +470,7 @@ function FloorPlan({
                     {seating.party.name}
                   </div>
                   <div className={`text-[11px] ${over ? 'text-warn font-semibold' : 'text-muted'}`}>
-                    {over ? 'needs clearing — tap' : `till ${fmt(frees)}`}
+                    {over ? 'needs clearing' : `till ${fmt(frees)}`}
                   </div>
                 </>
               ) : (
