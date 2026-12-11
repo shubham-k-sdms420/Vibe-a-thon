@@ -173,6 +173,7 @@ export default function App() {
           />
           <Bookings
             reservations={reservations} now={now}
+            onBook={book}
             onNoShow={async id => {
               try { setState(await api.noShow(id)) } catch (e: any) { say(e.message) }
             }}
@@ -838,9 +839,10 @@ function Waitlist({ board, activeId, onFocus, onAdd, onBook, now }: {
 
 /* ───────────────────────── bookings ───────────────────────── */
 
-function Bookings({ reservations, now, onNoShow }: {
+function Bookings({ reservations, now, onNoShow, onBook }: {
   reservations: Reservation[]; now: number
   onNoShow: (id: string) => void
+  onBook: (party: any, at: number) => void
 }) {
   const upcoming = reservations
     .filter(r => r.status === 'booked')
@@ -848,7 +850,13 @@ function Bookings({ reservations, now, onNoShow }: {
 
   return (
     <Card>
-      <h2 className="font-semibold text-sm mb-2">Tonight's bookings</h2>
+      <div className="flex items-baseline justify-between mb-2">
+        <h2 className="font-semibold text-sm">Tonight's bookings</h2>
+        <span className="text-[11px] text-muted">{upcoming.length} booked</span>
+      </div>
+
+      <NewBooking now={now} onBook={onBook} />
+
       <ul className="space-y-1">
         {upcoming.map(r => {
           const mins = r.time - now
@@ -881,6 +889,76 @@ function Bookings({ reservations, now, onNoShow }: {
         })}
       </ul>
     </Card>
+  )
+}
+
+/**
+ * Taking a booking over the phone: three fields, because a host on a handset
+ * has a name, a number and a time and nothing else. The table is not chosen
+ * here — the engine holds one that is genuinely free at that time, or says it
+ * cannot.
+ */
+function NewBooking({ now, onBook }: { now: number; onBook: (p: any, at: number) => void }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [size, setSize] = useState('2')
+  const [time, setTime] = useState('20:30')
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="w-full mb-2 text-xs font-medium text-forest border border-dashed
+                   border-forest/40 rounded-lg py-1.5 hover:bg-forest/5 transition">
+        + take a booking
+      </button>
+    )
+  }
+
+  const m = /^(\d{1,2}):(\d{2})$/.exec(time)
+  const at = m ? (+m[1]) * 60 + (+m[2]) : null
+  const ok = name.trim() !== '' && +size > 0 && at !== null && at > now
+
+  return (
+    <form
+      onSubmit={e => {
+        e.preventDefault()
+        if (!ok || at === null) return
+        onBook({
+          id: crypto.randomUUID(), name: name.trim(), size: +size,
+          tags: [], notes: null, phone: null,
+        }, at)
+        setName(''); setSize('2'); setOpen(false)
+      }}
+      className="mb-2 p-2 rounded-lg bg-cream border border-line space-y-2">
+      <div className="flex gap-2">
+        <input
+          autoFocus value={name} onChange={e => setName(e.target.value)}
+          placeholder="guest name"
+          className="flex-1 min-w-0 bg-surface border border-line rounded px-2 py-1 text-xs" />
+        <input
+          type="number" min={1} max={12} value={size}
+          onChange={e => setSize(e.target.value)}
+          className="w-14 bg-surface border border-line rounded px-2 py-1 text-xs" />
+        <input
+          type="time" step={300} value={time} onChange={e => setTime(e.target.value)}
+          className="w-24 bg-surface border border-line rounded px-2 py-1 text-xs" />
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="submit" disabled={!ok}
+          className="text-xs font-medium bg-forest text-white px-3 py-1 rounded
+                     disabled:opacity-40">
+          book it
+        </button>
+        <button
+          type="button" onClick={() => setOpen(false)}
+          className="text-xs text-muted hover:text-ink">cancel</button>
+        {at !== null && at <= now && (
+          <span className="text-[11px] text-bad">that time has passed</span>
+        )}
+      </div>
+    </form>
   )
 }
 
