@@ -507,99 +507,96 @@ function FloorPlan({
     candidates.filter(c => c.blocked && c.tableIds.length === 1)
       .map(c => [c.tableIds[0], c.blocked!]),
   )
+  const zones = ['Window', 'Main', 'Bar', 'Patio'] as const
 
   return (
     <section className="floor bg-surface border border-line rounded-2xl
                         relative overflow-hidden h-full min-h-[480px]
-                        shadow-[0_1px_2px_rgba(37,37,37,.04)]">
-      <div className="absolute inset-0 px-2 pt-4 pb-12">
-        {/* Zone labels sit with their own tables, not in a single top row —
-            the bar is one stool at the back, not a column header. */}
-        {([
-          { name: 'Window', x: 8, y: 5 },
-          { name: 'Main', x: 35, y: 5 },
-          { name: 'Patio', x: 81, y: 5 },
-          { name: 'Bar', x: 57, y: 61 },
-        ]).map(z => (
-          <div key={z.name}
-            className="absolute text-[10px] uppercase tracking-widest text-muted/70"
-            style={{ left: `${z.x}%`, top: `${z.y}%` }}>{z.name}</div>
+                        shadow-[0_1px_2px_rgba(37,37,37,.04)] flex flex-col">
+      {/* Zones are columns and tables spread evenly down each one. A grid
+          beats fixed coordinates here: the room stays balanced whatever the
+          mix of table sizes, with no islands of dead space. */}
+      <div className="flex-1 grid grid-cols-4 gap-3 p-4 min-h-0">
+        {zones.map(zone => (
+          <div key={zone} className="flex flex-col min-h-0">
+            <div className="text-[10px] uppercase tracking-[0.18em] text-muted/80
+                            text-center pb-2 mb-1 border-b border-line">{zone}</div>
+            <div className="flex-1 flex flex-col justify-evenly gap-3 py-1">
+              {tables.filter(t => t.section === zone).map(t => {
+                const seating = seatings.find(x => x.tableIds.includes(t.id))
+                const isSuggested = suggested.includes(t.id)
+                const blockedWhy = blockedMap.get(t.id)
+                const free = !busyIds.has(t.id)
+                const nb = nextFor(t.id)
+                const over = !!seating && now >= seating.seatedAt + seating.predictedTurn
+                const frees = seating ? seating.seatedAt + seating.predictedTurn : 0
+                const reservedSoon = !seating && !!nb && nb.time - now <= 60
+
+                const tone = seating
+                  ? over
+                    ? { bar: 'bg-warn', card: 'bg-warn/12 border-warn/70', txt: 'text-warn' }
+                    : { bar: 'bg-bad', card: 'bg-bad/8 border-bad/55', txt: 'text-bad' }
+                  : reservedSoon
+                    ? { bar: 'bg-blue', card: 'bg-blue/8 border-blue/50', txt: 'text-blue' }
+                    : { bar: 'bg-ok', card: 'bg-ok/8 border-ok/50', txt: 'text-ok' }
+
+                const ring = isSuggested
+                  ? 'ring-[3px] ring-forest border-forest bg-forest/12 scale-[1.03]'
+                  : blockedWhy ? 'border-bad/70 bg-bad/5' : ''
+                const dim = picking && (!free || blockedWhy) ? 'opacity-35' : ''
+                const clickable = picking ? (free && !blockedWhy) : true
+
+                return (
+                  <button
+                    key={t.id}
+                    disabled={picking ? (!free || !!blockedWhy) : false}
+                    onClick={() => {
+                      if (picking && free) return onPick([t.id])
+                      if (!picking) return onInspect(t.id)
+                    }}
+                    title={blockedWhy ?? 'tap for table details'}
+                    className={`relative overflow-hidden rounded-xl border text-left
+                                pl-4 pr-3 py-3 w-full transition-all lift
+                                ${tone.card} ${ring} ${dim}
+                                ${clickable ? 'cursor-pointer' : ''}`}>
+                    {/* A status spine, readable across the room at a glance. */}
+                    <span className={`absolute left-0 inset-y-0 w-1.5 ${tone.bar}`} />
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="display font-semibold text-xl leading-none">{t.name}</span>
+                      <SeatDots seats={t.seats} filled={seating?.party.size ?? 0} />
+                    </div>
+
+                    {seating ? (
+                      <>
+                        <div className="text-[13px] truncate font-medium mt-1.5">
+                          {seating.party.name}
+                          <span className="text-muted font-normal"> · {seating.party.size}</span>
+                        </div>
+                        <div className={`text-[11px] ${over ? tone.txt + ' font-semibold' : 'text-muted'}`}>
+                          {over ? 'needs clearing' : `till ${fmt(frees)}`}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className={`text-[13px] font-semibold mt-1.5 ${tone.txt}`}>
+                          {reservedSoon ? 'reserved soon' : 'available'}
+                        </div>
+                        <div className="text-[11px] text-muted truncate">
+                          {nb ? `${fmt(nb.time)} · ${nb.party.name}` : 'free all night'}
+                        </div>
+                      </>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         ))}
-
-        {tables.map(t => {
-          const seating = seatings.find(x => x.tableIds.includes(t.id))
-          const isSuggested = suggested.includes(t.id)
-          const blockedWhy = blockedMap.get(t.id)
-          const free = !busyIds.has(t.id)
-          const nb = nextFor(t.id)
-          const over = seating && now >= seating.seatedAt + seating.predictedTurn
-          const frees = seating ? seating.seatedAt + seating.predictedTurn : 0
-
-          // Four states, four reserved colours: available, occupied,
-          // needs clearing, and reserved-soon.
-          const reservedSoon = !seating && nb && nb.time - now <= 60
-          const base = seating
-            ? over
-              ? 'bg-warn/18 border-warn'
-              : 'bg-bad/10 border-bad/70'
-            : reservedSoon
-              ? 'bg-blue/10 border-blue/60'
-              : 'bg-ok/10 border-ok/55'
-          const ring = isSuggested
-            ? 'ring-[3px] ring-forest border-forest bg-forest/12 scale-105'
-            : blockedWhy ? 'border-bad bg-bad/8' : ''
-          // While choosing a table, fade everything that is not a real option
-          // so the eye lands on the handful that are.
-          const dim = picking && (!free || blockedWhy) ? 'opacity-40' : ''
-          const clickable = picking ? (free && !blockedWhy) : true
-
-          return (
-            <button
-              key={t.id}
-              disabled={picking ? (!free || !!blockedWhy) : false}
-              onClick={() => {
-                if (picking && free) return onPick([t.id])
-                if (!picking) return onInspect(t.id)
-              }}
-              title={blockedWhy ?? 'tap for table details'}
-              style={{ left: `${t.x}%`, top: `${t.y}%` }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 lift
-                          px-3 py-2.5 w-[124px] text-left transition-all
-                          ${base} ${ring} ${dim}
-                          ${clickable ? 'cursor-pointer hover:brightness-150' : ''}`}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="display font-semibold text-lg leading-none">{t.name}</span>
-                <SeatDots seats={t.seats} filled={seating?.party.size ?? 0} />
-              </div>
-
-              {seating ? (
-                <>
-                  <div className="text-xs truncate text-ink font-medium">
-                    {seating.party.name}
-                  </div>
-                  <div className={`text-[11px] ${over ? 'text-warn font-semibold' : 'text-muted'}`}>
-                    {over ? 'needs clearing' : `till ${fmt(frees)}`}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className={`text-xs font-semibold
-                    ${reservedSoon ? 'text-blue' : 'text-ok'}`}>
-                    {reservedSoon ? 'reserved soon' : 'available'}
-                  </div>
-                  <div className="text-[11px] text-muted truncate">
-                    {nb ? `${fmt(nb.time)} ${nb.party.name}` : 'free all night'}
-                  </div>
-                </>
-              )}
-            </button>
-          )
-        })}
       </div>
 
-      <div className="absolute bottom-0 inset-x-0 flex items-center justify-center gap-4
-                      px-3 py-2 text-[11px] bg-cream border-t border-line">
+      <div className="flex items-center justify-center gap-4 px-3 py-2 text-[11px]
+                      bg-cream border-t border-line">
         <Key swatch="bg-ok/18 border-ok" label="available" />
         <Key swatch="bg-bad/15 border-bad" label="occupied" />
         <Key swatch="bg-warn/20 border-warn" label="needs clearing" />
@@ -610,7 +607,7 @@ function FloorPlan({
       {picking && (
         <div className="absolute bottom-14 left-1/2 -translate-x-1/2 text-xs font-medium
                         bg-forest text-white px-4 py-2 rounded-full shadow-xl">
-          tap a green table, or press Seat on the right
+          tap a highlighted table, or press Seat on the right
         </div>
       )}
     </section>
