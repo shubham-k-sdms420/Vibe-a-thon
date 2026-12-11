@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Clock, Sparkles, AlertTriangle, Check, Loader2, Plus, RotateCcw, WifiOff,
-  LayoutGrid, BarChart3, X, Users, CalendarClock, Brush, DoorOpen,
+  LayoutGrid, BarChart3, X, Users, CalendarClock, Brush, DoorOpen, Megaphone,
 } from 'lucide-react'
 import Insights from './Insights'
 import type { Reservation, Seating, Table, WaitEntry } from './types'
@@ -20,6 +20,8 @@ export default function App() {
   const [offline, setOffline] = useState(false)
   const [view, setView] = useState<'floor' | 'insights'>('floor')
   const [inspect, setInspect] = useState<string | null>(null)
+  const [brief, setBrief] = useState<string[] | null>(null)
+  const [briefing, setBriefing] = useState(false)
 
   // The server owns the floor. Poll so a second host stand shows up here.
   const refresh = useCallback(async (first = false) => {
@@ -144,6 +146,16 @@ export default function App() {
         />
 
         <aside className="flex flex-col gap-4 min-h-0 overflow-y-auto pr-1">
+          <ShiftBrief
+            lines={brief} busy={briefing}
+            onRun={async () => {
+              setBriefing(true)
+              try { setBrief((await api.brief(now)).brief) }
+              catch (e: any) { say(e.message) }
+              finally { setBriefing(false) }
+            }}
+            onClear={() => setBrief(null)}
+          />
           <SmartSeat
             party={focusedParty} candidates={candidates} suggested={suggested}
             onSeat={ids => focus?.kind === 'wait' && seat(focus.id, ids)}
@@ -235,16 +247,65 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
             tone={occ.wasted > 6 ? 'bad' : occ.wasted > 3 ? 'warn' : 'ok'}
           />
           <Stat label="tables overdue" value={`${overdue}`} tone={overdue ? 'warn' : 'ok'} />
-          <button
-            onClick={onReset}
-            title="put the demo floor back to the start of service"
-            className="flex items-center gap-1 text-xs text-muted hover:text-ink
-                       border border-line rounded-lg px-2 py-1.5 bg-white">
-            <RotateCcw size={12} /> reset
-          </button>
+          <ResetButton onReset={onReset} />
         </div>
       </div>
     </header>
+  )
+}
+
+/**
+ * The shift brief.
+ *
+ * Every number on this screen is already true — the problem is that a host
+ * mid-service has no time to read fifteen tables, three waiting parties and
+ * seven bookings and work out which one matters. The engine computes the
+ * facts; the model picks the two or three worth acting on and says them in a
+ * sentence. It is given only computed facts, so it cannot invent a table.
+ */
+function ShiftBrief({ lines, busy, onRun, onClear }: {
+  lines: string[] | null; busy: boolean
+  onRun: () => void; onClear: () => void
+}) {
+  return (
+    <Card>
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold text-sm flex items-center gap-2">
+          <Megaphone size={15} className="text-forest" />
+          What needs me right now
+        </h2>
+        {lines
+          ? <button onClick={onClear} className="text-xs text-muted hover:text-ink">clear</button>
+          : (
+            <button onClick={onRun} disabled={busy}
+              className="bg-forest text-white text-xs font-semibold px-3 py-1.5 rounded-lg
+                         hover:brightness-125 disabled:opacity-50 flex items-center gap-1.5">
+              {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+              {busy ? 'reading the floor' : 'Brief me'}
+            </button>
+          )}
+      </div>
+
+      {!lines && !busy && (
+        <p className="text-xs text-muted mt-1.5">
+          Reads the live floor and tells you the two or three things to do next.
+        </p>
+      )}
+
+      {lines && (
+        <ul className="mt-3 space-y-2">
+          {lines.map((l, i) => (
+            <li key={i} className="flex gap-2 text-sm leading-snug">
+              <span className="text-forest font-bold shrink-0">{i + 1}.</span>
+              <span>{l}</span>
+            </li>
+          ))}
+          <li className="text-[10px] text-muted pt-1 border-t border-line">
+            Written from figures the engine calculated — not from the model's guess.
+          </li>
+        </ul>
+      )}
+    </Card>
   )
 }
 
@@ -373,6 +434,47 @@ function NavTab({ icon, label, active, onClick }: {
           : 'border-transparent text-muted hover:text-forest'}`}>
       {icon}{label}
     </button>
+  )
+}
+
+/**
+ * Reset throws away the whole service, so it asks first — the same bar the
+ * single-table clear has to clear. A stray tap mid-service should not be able
+ * to wipe the floor.
+ */
+function ResetButton({ onReset }: { onReset: () => void }) {
+  const [asking, setAsking] = useState(false)
+
+  if (!asking) {
+    return (
+      <button
+        onClick={() => setAsking(true)}
+        title="put the demo floor back to the start of service"
+        className="flex items-center gap-1 text-xs text-muted hover:text-ink
+                   border border-line rounded-lg px-2 py-1.5 bg-white">
+        <RotateCcw size={12} /> reset
+      </button>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-2 border border-bad/50 bg-bad/8
+                    rounded-lg pl-3 pr-2 py-1.5">
+      <span className="text-xs text-ink">
+        Wipe the whole floor and start the service again?
+      </span>
+      <button
+        onClick={() => { onReset(); setAsking(false) }}
+        className="text-xs font-semibold bg-bad text-white px-2.5 py-1 rounded
+                   hover:brightness-110">
+        Yes, reset
+      </button>
+      <button
+        onClick={() => setAsking(false)}
+        className="text-xs px-2 py-1 rounded hover:bg-cream">
+        Cancel
+      </button>
+    </div>
   )
 }
 

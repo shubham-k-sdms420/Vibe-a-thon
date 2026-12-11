@@ -2,10 +2,10 @@
 
 Every instruction I gave Claude Code while building this project, in order and unedited. Auto-extracted from the local session transcripts by `export_prompts.py`.
 
-- Prompts: **20**
+- Prompts: **26**
 - First: `2026-12-11T09:11:21.774Z`
-- Last: `2026-12-11T11:32:52.535Z`
-- Generated: `2026-12-11 17:08:51 IST`
+- Last: `2026-12-11T11:46:43.406Z`
+- Generated: `2026-12-11 17:20:44 IST`
 
 ---
 
@@ -660,4 +660,52 @@ Do not create a generic dashboard with only static cards. Build a cohesive, visu
 
 Start by
 </pasted_content id="5cbd">
+```
+
+## 21. `2026-12-11T11:39:14.032Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+backend done ?
+```
+
+## 22. `2026-12-11T11:39:43.310Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+now stop everything and guide me how to test it on UI ?
+```
+
+## 23. `2026-12-11T11:44:38.254Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+is this dynamic ??
+```
+
+## 24. `2026-12-11T11:45:37.906Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+so what if i click on reset?
+```
+
+## 25. `2026-12-11T11:46:19.808Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+yes fix it
+```
+
+## 26. `2026-12-11T11:46:43.406Z`
+
+<sub>session 82ca1370</sub>
+
+```text
+and how the AI is used in here i didnt get what will be usp of our project can you add one usp so that our project will stand out ?
 ```

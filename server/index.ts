@@ -1,6 +1,6 @@
 import express from 'express'
 import { db, readState, seedIfEmpty } from './db.js'
-import { predictTurn, rankTables } from '../app/src/engine.js'
+import { bestTable, estimateWait, fmt, occupancy, predictTurn, rankTables } from '../app/src/engine.js'
 import { SERVICE_START } from '../app/src/seed.js'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -152,6 +152,111 @@ app.post('/api/reservations/:id/noshow', (req, res) => {
 app.post('/api/reset', (_req, res) => {
   seedIfEmpty(true)
   res.json({ ok: true, ...readState() })
+})
+
+/**
+ * The shift brief.
+ *
+ * The model is never handed the raw floor and asked to work it out — it would
+ * invent numbers, and a host acting on an invented number is worse than no
+ * brief at all. The engine computes every fact first; the model's only job is
+ * to decide which two or three matter right now and say them like a person.
+ */
+app.post('/api/brief', async (req, res) => {
+  const e = env()
+  const key = e.OPENROUTER_API_KEY
+  if (!key) throw new BadRequest('OPENROUTER_API_KEY missing in .env', 500)
+  const now = asMinutes(req.body?.now, 'now')
+  const st = readState()
+
+  const occ = occupancy(st.tables, st.seatings)
+  const facts: string[] = []
+
+  facts.push(`Time is ${fmt(now)}. ${occ.used} guests are eating. ` +
+    `${occ.held} seats are tied up, so ${occ.wasted} seats are held but empty.`)
+
+  const overdue = st.seatings.filter(s => now >= s.seatedAt + s.predictedTurn)
+  for (const s of overdue) {
+    facts.push(`${s.tableIds.join('+')} (${s.party.name}) is past its expected ` +
+      `finish of ${fmt(s.seatedAt + s.predictedTurn)} and needs clearing.`)
+  }
+
+  for (const w of st.waitlist) {
+    const est = estimateWait(w.party.size, now, st.tables, st.seatings, st.reservations)
+    const waited = now - w.addedAt
+    facts.push(`${w.party.name}, party of ${w.party.size}, has waited ${waited} min ` +
+      `against a ${w.quotedWait} min quote. ` +
+      (est.minutes === 0 ? `Can be seated now: ${est.via}.` : `Next option in ~${est.minutes} min (${est.via}).`) +
+      (waited > w.quotedWait ? ' This is over the quote.' : ''))
+  }
+
+  const soon = st.reservations
+    .filter(r => r.status === 'booked' && r.time >= now && r.time - now <= 45)
+    .sort((a, b) => a.time - b.time)
+  for (const r of soon) {
+    const held = r.tableIds?.length ? r.tableIds.join('+') : 'no table assigned'
+    facts.push(`${r.party.name} (${r.party.size}) arrives ${fmt(r.time)} in ` +
+      `${r.time - now} min on ${held}.`)
+  }
+
+  const late = st.reservations.filter(r => r.status === 'booked' && now - r.time > 10)
+  for (const r of late) {
+    facts.push(`${r.party.name} was due at ${fmt(r.time)} and is ${now - r.time} min late — possible no-show.`)
+  }
+
+  const idle = st.tables.filter(t =>
+    !st.seatings.some(s => s.tableIds.includes(t.id)) &&
+    !st.reservations.some(r => r.status === 'booked' && r.tableIds?.includes(t.id)))
+  if (idle.length) {
+    facts.push(`${idle.length} tables have nothing on them all night: ` +
+      `${idle.map(t => `${t.id} (${t.seats} seats)`).join(', ')}.`)
+  }
+
+  const stuck = st.waitlist.filter(w =>
+    !bestTable(w.party.size, now, st.tables, st.seatings, st.reservations))
+  for (const w of stuck) {
+    facts.push(`Nothing on the floor can take ${w.party.name}'s party of ` +
+      `${w.party.size} right now without breaking a booking.`)
+  }
+
+  const system = `You are briefing a restaurant host mid-service. You will be given facts already calculated from the live floor.
+Rules:
+- Use ONLY the facts given. Never invent a table, a name, a time or a number.
+- Reply with 2 to 4 bullet points, each one short sentence, each starting with "- ".
+- Lead with whatever costs money or upsets a guest soonest.
+- Say what to DO, not what is true. "Clear M3 now, Rao arrives 20:15" beats "M3 is overdue".
+- No preamble, no sign-off, no headings. Bullets only.`
+
+  try {
+    const r = await fetch(`${e.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1'}/chat/completions`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: e.OPENROUTER_MODEL || 'anthropic/claude-haiku-5.5',
+        // Reasoning off: this model will otherwise spend the whole budget
+        // thinking and return empty content. The thinking is not wanted here —
+        // the engine already did the reasoning, the model is only phrasing it.
+        reasoning: { enabled: false },
+        max_tokens: 600, temperature: 0.2,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: facts.join('\n') },
+        ],
+      }),
+    })
+    const j: any = await r.json()
+    const raw = j?.choices?.[0]?.message?.content ?? ''
+    if (!raw) {
+      console.error('brief: model returned nothing ->', JSON.stringify(j).slice(0, 500))
+      throw new BadRequest(j?.error?.message || 'no content from model', 502)
+    }
+    const lines = raw.split('\n').map((l: string) => l.replace(/^[-*\u2022]\s*/, '').trim())
+      .filter((l: string) => l.length > 0).slice(0, 4)
+    res.json({ brief: lines, facts })
+  } catch (err: any) {
+    if (err instanceof BadRequest) throw err
+    throw new BadRequest(String(err?.message || err), 502)
+  }
 })
 
 /** Plain English -> structured booking. The API key stays on this side. */

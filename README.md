@@ -13,6 +13,28 @@ Tap any table for its details — and a confirmation before anything destructive
 
 ---
 
+## What makes it different
+
+Every reservation system I have used says **yes**. Yours is double-booked at
+20:00 and you find out at 20:00, with the guest in front of you.
+
+Tablekeeper says **no**, and says why — *"P1 is booked at 20:45; a party of 4
+runs to 20:40, plus 10 minutes to reset."* A conflict is not a low-ranked
+option here, it is removed from the list entirely, and the host is shown what
+was removed so they can overrule it with information the app does not have.
+
+On top of that sits the one thing a host genuinely cannot do mid-service:
+**read the whole floor at once**. Fifteen tables, three parties waiting, seven
+bookings. Tap *Brief me* and the floor tells you the two or three things that
+need you in the next half hour.
+
+![brief](docs/brief.png)
+
+The split matters: **the engine computes every fact, the model only chooses
+which ones matter and phrases them.** The model is handed calculated
+statements, never the raw floor, so it cannot invent a table or a time — and a
+host acting on an invented number would be worse off than with no brief at all.
+
 ## The problem as I read it
 
 The brief has two halves — *reservations* and *seating management* — and they
@@ -66,6 +88,7 @@ I had 90 minutes and no customer to ask, so I fixed these and moved on:
 - Tap any table for a detail panel: who is sitting there, when they should
   leave, what is booked next — and a confirmation before clearing them
 - An **Insights** tab: where the night's capacity actually went
+- **Brief me** — the live floor, read back as two or three things to do now
 
 **Out, on purpose:**
 
@@ -157,6 +180,7 @@ is testable without starting either of them.
 | `POST /api/waitlist` | add a walk-in |
 | `POST /api/reservations` | book ahead; server picks a table free *at that hour* |
 | `POST /api/parse` | plain English → structured booking, via OpenRouter |
+| `POST /api/brief` | engine computes the facts, model phrases the urgent ones |
 | `POST /api/reset` | restore the demo floor |
 
 **On the API key:** the browser never sees it. `/api/parse` runs inside the Vite
@@ -276,6 +300,26 @@ choice:
    appears in the other within a couple of seconds. Try to seat the *same*
    party in both and the slower window is refused, by name.
 7. Hit **reset** in the header to put the service back to 19:20.
+
+## How AI is used, and where it is not
+
+Two places, both narrow on purpose:
+
+1. **Intake.** `Sharma, 4, 8pm, birthday` becomes a structured booking. A time
+   in the text makes it a reservation, no time makes it a walk-in.
+2. **The shift brief.** The model is given facts the engine already computed
+   and asked which two or three matter. It never sees the raw floor.
+
+Everything that decides anything — which table, which are excluded, how long a
+wait is, every number on the Insights tab — is ordinary code in `engine.ts`,
+and is unit tested. **No seating decision is made by a model.** That is not a
+limitation I ran out of time to fix; a host needs the same answer twice for the
+same floor, and needs to see why.
+
+One practical note: the first version of the brief returned nothing every time.
+The model was spending its entire token budget on internal reasoning and
+emitting empty content. Reasoning is now switched off for that call — the
+engine has already done the reasoning.
 
 ## How I used AI
 

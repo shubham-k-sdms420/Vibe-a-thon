@@ -35,6 +35,15 @@ export const api = {
   book: (party: unknown, time: number) => post('/api/reservations', { party, time }),
   noShow: (id: string) => post(`/api/reservations/${id}/noshow`, {}),
   reset: () => post('/api/reset', {}),
+  async brief(now: number): Promise<{ brief: string[]; facts: string[] }> {
+    const r = await fetch('/api/brief', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ now }),
+    })
+    const j = await r.json()
+    if (!r.ok) throw new Error(j.error ?? 'brief failed')
+    return j
+  },
   async parse(text: string) {
     const r = await fetch('/api/parse', {
       method: 'POST', headers: { 'content-type': 'application/json' },
