@@ -1,0 +1,485 @@
+import { useMemo, useState } from 'react'
+import {
+  Clock, Users, Sparkles, AlertTriangle, Check, Loader2, Plus,
+} from 'lucide-react'
+import type { Reservation, Seating, Table, WaitEntry } from './types'
+import {
+  fmt, occupancy, predictTurn, rankTables, waitlistBoard,
+} from './engine'
+import { RESERVATIONS, SEATINGS, SERVICE_START, TABLES, WAITLIST } from './seed'
+
+type Focus = { kind: 'wait'; id: string } | { kind: 'table'; id: string } | null
+
+export default function App() {
+  const [now, setNow] = useState(SERVICE_START)
+  const [seatings, setSeatings] = useState<Seating[]>(SEATINGS)
+  const [reservations, setReservations] = useState<Reservation[]>(RESERVATIONS)
+  const [waitlist, setWaitlist] = useState<WaitEntry[]>(WAITLIST)
+  const [focus, setFocus] = useState<Focus>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const tables: Table[] = TABLES
+
+  // Parties whose predicted turn has elapsed — the table is probably free.
+  const overdue = seatings.filter(s => now >= s.seatedAt + s.predictedTurn)
+  const busyIds = new Set(seatings.flatMap(s => s.tableIds))
+  const occ = occupancy(tables, seatings)
+  const board = useMemo(
+    () => waitlistBoard(waitlist, now, tables, seatings, reservations),
+    [waitlist, now, tables, seatings, reservations],
+  )
+
+  const focusedParty =
+    focus?.kind === 'wait' ? waitlist.find(w => w.id === focus.id)?.party ?? null : null
+
+  const candidates = useMemo(
+    () => focusedParty
+      ? rankTables(focusedParty.size, now, tables, seatings, reservations).slice(0, 6)
+      : [],
+    [focusedParty, now, tables, seatings, reservations],
+  )
+  const suggested = candidates.find(c => !c.blocked) ?? null
+
+  function say(m: string) { setToast(m); setTimeout(() => setToast(null), 3200) }
+
+  function seat(entryId: string, tableIds: string[]) {
+    const w = waitlist.find(x => x.id === entryId)
+    if (!w) return
+    setSeatings(s => [...s, {
+      id: crypto.randomUUID(), tableIds, party: w.party,
+      seatedAt: now, predictedTurn: predictTurn(w.party.size),
+    }])
+    setWaitlist(l => l.filter(x => x.id !== entryId))
+    setFocus(null)
+    say(`${w.party.name} seated at ${tableIds.join('+')}`)
+  }
+
+  function clearTable(seatingId: string) {
+    const s = seatings.find(x => x.id === seatingId)
+    setSeatings(l => l.filter(x => x.id !== seatingId))
+    if (s) say(`${s.party.name} left — ${s.tableIds.join('+')} free`)
+  }
+
+  // Next booking per table, used for the "booked at" warning on the floor.
+  function nextFor(id: string) {
+    const r = reservations
+      .filter(x => x.status === 'booked' && x.tableIds?.includes(id) && x.time >= now)
+      .sort((a, b) => a.time - b.time)[0]
+    return r ?? null
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header now={now} setNow={setNow} occ={occ} overdue={overdue.length} />
+
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 p-4 min-h-0">
+        <FloorPlan
+          tables={tables} seatings={seatings} now={now} busyIds={busyIds}
+          suggested={suggested?.tableIds ?? []}
+          candidates={candidates}
+          nextFor={nextFor}
+          onClear={clearTable}
+          onPick={ids => focus?.kind === 'wait' && seat(focus.id, ids)}
+          picking={focus?.kind === 'wait'}
+        />
+
+        <aside className="flex flex-col gap-4 min-h-0 overflow-y-auto pr-1">
+          <SmartSeat
+            party={focusedParty} candidates={candidates} suggested={suggested}
+            onSeat={ids => focus?.kind === 'wait' && seat(focus.id, ids)}
+            onCancel={() => setFocus(null)}
+          />
+          <Waitlist
+            board={board} activeId={focus?.kind === 'wait' ? focus.id : null}
+            onFocus={id => setFocus({ kind: 'wait', id })}
+            onAdd={(p, q) => setWaitlist(l => [...l, {
+              id: crypto.randomUUID(), party: p, addedAt: now, quotedWait: q,
+            }])}
+          />
+          <Bookings reservations={reservations} now={now} setReservations={setReservations} />
+        </aside>
+      </main>
+
+      {toast && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 bg-emerald-500 text-black
+                        font-medium px-4 py-2 rounded-lg shadow-xl text-sm">{toast}</div>
+      )}
+    </div>
+  )
+}
+
+/* ───────────────────────── header ───────────────────────── */
+
+function Header({ now, setNow, occ, overdue }: {
+  now: number; setNow: (n: number) => void
+  occ: ReturnType<typeof occupancy>; overdue: number
+}) {
+  return (
+    <header className="border-b border-[--color-edge] bg-[--color-panel] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight">Tablekeeper</h1>
+          <p className="text-xs text-slate-400">Host stand · Friday dinner</p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Clock size={16} className="text-slate-400" />
+          <span className="font-mono text-2xl tabular-nums">{fmt(now)}</span>
+          <input
+            type="range" min={SERVICE_START} max={23 * 60} step={5}
+            value={now} onChange={e => setNow(+e.target.value)}
+            className="w-44 accent-emerald-400"
+            title="Scrub the service clock"
+          />
+          <span className="text-xs text-slate-500 w-28">drag to run the service</span>
+        </div>
+
+        <div className="flex items-center gap-5 ml-auto text-sm flex-wrap justify-end">
+          <Stat label="guests seated" value={`${occ.used}`} />
+          <Stat label="seats locked" value={`${occ.heldPct}%`} />
+          <Stat
+            label="seats wasted" value={`${occ.wasted}`}
+            tone={occ.wasted > 6 ? 'bad' : occ.wasted > 3 ? 'warn' : 'ok'}
+          />
+          <Stat label="tables overdue" value={`${overdue}`} tone={overdue ? 'warn' : 'ok'} />
+        </div>
+      </div>
+    </header>
+  )
+}
+
+function Stat({ label, value, tone = 'ok' }: {
+  label: string; value: string; tone?: 'ok' | 'warn' | 'bad'
+}) {
+  const c = tone === 'bad' ? 'text-rose-400' : tone === 'warn' ? 'text-amber-400' : 'text-slate-100'
+  return (
+    <div className="text-right">
+      <div className={`font-mono text-xl tabular-nums leading-none ${c}`}>{value}</div>
+      <div className="text-[10px] uppercase tracking-wide text-slate-500 mt-1">{label}</div>
+    </div>
+  )
+}
+
+/* ───────────────────────── floor plan ───────────────────────── */
+
+function FloorPlan({
+  tables, seatings, now, busyIds, suggested, candidates, nextFor, onClear, onPick, picking,
+}: {
+  tables: Table[]; seatings: Seating[]; now: number; busyIds: Set<string>
+  suggested: string[]; candidates: ReturnType<typeof rankTables>
+  nextFor: (id: string) => Reservation | null
+  onClear: (id: string) => void
+  onPick: (ids: string[]) => void
+  picking: boolean
+}) {
+  const blockedMap = new Map(
+    candidates.filter(c => c.blocked && c.tableIds.length === 1)
+      .map(c => [c.tableIds[0], c.blocked!]),
+  )
+
+  return (
+    <section className="bg-[--color-panel] border border-[--color-edge] rounded-xl relative
+                        overflow-hidden min-h-[460px]">
+      <div className="absolute inset-0 pl-2 pr-16 py-4">
+        {(['Window', 'Main', 'Patio', 'Bar'] as const).map((s, i) => (
+          <div key={s}
+            className="absolute top-2 text-[10px] uppercase tracking-widest text-slate-600"
+            style={{ left: `${[6, 30, 74, 91][i]}%` }}>{s}</div>
+        ))}
+
+        {tables.map(t => {
+          const seating = seatings.find(x => x.tableIds.includes(t.id))
+          const isSuggested = suggested.includes(t.id)
+          const blockedWhy = blockedMap.get(t.id)
+          const free = !busyIds.has(t.id)
+          const nb = nextFor(t.id)
+          const over = seating && now >= seating.seatedAt + seating.predictedTurn
+          const frees = seating ? seating.seatedAt + seating.predictedTurn : 0
+
+          const base = seating
+            ? over ? 'bg-amber-500/15 border-amber-500/60' : 'bg-sky-500/10 border-sky-500/40'
+            : 'bg-slate-700/20 border-slate-600/50'
+          const ring = isSuggested
+            ? 'ring-2 ring-emerald-400 border-emerald-400 bg-emerald-400/10'
+            : blockedWhy ? 'border-rose-500/50' : ''
+
+          return (
+            <button
+              key={t.id}
+              disabled={picking ? !free : !seating}
+              onClick={() => {
+                if (picking && free) return onPick([t.id])
+                if (!picking && seating) return onClear(seating.id)
+              }}
+              title={blockedWhy ?? (nb ? `next booking ${fmt(nb.time)} · ${nb.party.name}` : '')}
+              style={{ left: `${t.x}%`, top: `${t.y}%` }}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-lg border
+                          px-3 py-2 w-[104px] text-left transition
+                          ${base} ${ring}
+                          ${(picking && free) || (!picking && seating)
+                            ? 'cursor-pointer hover:brightness-125' : ''}`}
+            >
+              <div className="flex items-baseline justify-between">
+                <span className="font-semibold text-sm">{t.name}</span>
+                <span className="text-[10px] text-slate-400 flex items-center gap-0.5">
+                  <Users size={10} />{t.seats}
+                </span>
+              </div>
+
+              {seating ? (
+                <>
+                  <div className="text-[11px] truncate text-slate-200">{seating.party.name}</div>
+                  <div className={`text-[10px] ${over ? 'text-amber-300' : 'text-slate-400'}`}>
+                    {over ? 'overdue · click to clear' : `till ${fmt(frees)}`}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-[11px] text-emerald-300/80">open</div>
+                  <div className="text-[10px] text-slate-500 truncate">
+                    {nb ? `${fmt(nb.time)} ${nb.party.name}` : '—'}
+                  </div>
+                </>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      {picking && (
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 text-xs
+                        bg-emerald-400/15 border border-emerald-400/40 text-emerald-200
+                        px-3 py-1.5 rounded-full">
+          pick a table, or use the suggestion on the right
+        </div>
+      )}
+    </section>
+  )
+}
+
+/* ───────────────────────── smart seat panel ───────────────────────── */
+
+function SmartSeat({ party, candidates, suggested, onSeat, onCancel }: {
+  party: { name: string; size: number; tags: string[] } | null
+  candidates: ReturnType<typeof rankTables>
+  suggested: ReturnType<typeof rankTables>[number] | null
+  onSeat: (ids: string[]) => void
+  onCancel: () => void
+}) {
+  if (!party) {
+    return (
+      <Card>
+        <div className="text-sm text-slate-400 flex items-center gap-2">
+          <Sparkles size={15} className="text-emerald-400" />
+          Pick a waiting party to get a seating recommendation.
+        </div>
+      </Card>
+    )
+  }
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="font-semibold flex items-center gap-2 text-sm">
+          <Sparkles size={15} className="text-emerald-400" />
+          Seat {party.name} · {party.size} guests
+        </h2>
+        <button onClick={onCancel} className="text-xs text-slate-500 hover:text-slate-300">
+          cancel
+        </button>
+      </div>
+
+      {suggested ? (
+        <div className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 p-3 mb-3">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-lg">{suggested.tableIds.join(' + ')}</span>
+            <button
+              onClick={() => onSeat(suggested.tableIds)}
+              className="bg-emerald-400 text-black text-xs font-semibold px-3 py-1.5
+                         rounded hover:bg-emerald-300 flex items-center gap-1">
+              <Check size={13} /> seat here
+            </button>
+          </div>
+          <p className="text-xs text-emerald-200/80 mt-1.5">{suggested.reason}</p>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 mb-3 text-xs
+                        text-rose-200 flex gap-2">
+          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+          Nothing can take {party.size} right now without breaking a booking.
+        </div>
+      )}
+
+      <div className="text-[10px] uppercase tracking-wide text-slate-500 mb-1.5">
+        other options · why they rank lower
+      </div>
+      <ul className="space-y-1">
+        {candidates.filter(c => c !== suggested).map(c => (
+          <li key={c.tableIds.join()}
+            className="flex items-start gap-2 text-xs py-1 border-t border-[--color-edge]/70">
+            <span className={`font-mono shrink-0 w-16
+                              ${c.blocked ? 'text-rose-400' : 'text-slate-300'}`}>
+              {c.tableIds.join('+')}
+            </span>
+            <span className="text-slate-400 leading-snug">{c.reason}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+/* ───────────────────────── waitlist ───────────────────────── */
+
+function Waitlist({ board, activeId, onFocus, onAdd }: {
+  board: ReturnType<typeof waitlistBoard>
+  activeId: string | null
+  onFocus: (id: string) => void
+  onAdd: (p: any, quoted: number) => void
+}) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  async function parse() {
+    if (!text.trim()) return
+    setBusy(true); setErr(null)
+    try {
+      const r = await fetch('/api/parse', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error || 'parse failed')
+      onAdd({
+        id: crypto.randomUUID(), name: j.guestName || 'Guest',
+        size: Number(j.partySize) || 2, tags: j.tags ?? [],
+        notes: j.notes ?? null, phone: j.phone ?? null,
+      }, 20)
+      setText('')
+    } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <Card>
+      <h2 className="font-semibold text-sm mb-2">Walk-in queue</h2>
+
+      <div className="flex gap-1.5 mb-1">
+        <input
+          value={text} onChange={e => setText(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && parse()}
+          placeholder='"Sharma, 4 people, birthday, outdoor"'
+          className="flex-1 bg-black/30 border border-[--color-edge] rounded px-2 py-1.5
+                     text-xs placeholder:text-slate-600 focus:outline-none
+                     focus:border-emerald-400/60"
+        />
+        <button onClick={parse} disabled={busy}
+          className="bg-slate-700 hover:bg-slate-600 rounded px-2.5 text-xs
+                     flex items-center gap-1 disabled:opacity-50">
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} add
+        </button>
+      </div>
+      <p className="text-[10px] text-slate-600 mb-3">
+        plain English — AI pulls out the name, size and tags
+      </p>
+      {err && <p className="text-[11px] text-rose-400 mb-2">{err}</p>}
+
+      <ul className="space-y-1.5">
+        {board.length === 0 && <li className="text-xs text-slate-600">queue is empty</li>}
+        {board.map(w => (
+          <li key={w.id}>
+            <button
+              onClick={() => onFocus(w.id)}
+              className={`w-full text-left rounded-lg border px-2.5 py-2 transition
+                ${activeId === w.id
+                  ? 'border-emerald-400/60 bg-emerald-400/10'
+                  : 'border-[--color-edge] hover:border-slate-500 bg-black/20'}`}>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">
+                  {w.party.name} <span className="text-slate-500">· {w.party.size}</span>
+                </span>
+                <span className={`text-xs font-mono
+                  ${w.est.minutes === 0 ? 'text-emerald-400'
+                    : w.overQuote ? 'text-rose-400' : 'text-slate-300'}`}>
+                  {w.est.minutes === 0 ? 'ready' : `~${w.est.minutes}m`}
+                </span>
+              </div>
+              <div className="flex items-center justify-between mt-0.5">
+                <span className="text-[10px] text-slate-500 truncate pr-2">{w.est.via}</span>
+                <span className={`text-[10px] shrink-0
+                  ${w.overQuote ? 'text-rose-400' : 'text-slate-600'}`}>
+                  waited {w.waited}m / quoted {w.quotedWait}m
+                </span>
+              </div>
+              {w.party.tags.length > 0 && (
+                <div className="flex gap-1 mt-1">
+                  {w.party.tags.map(t => (
+                    <span key={t} className="text-[9px] bg-slate-700/70 text-slate-300
+                                             px-1.5 py-0.5 rounded">{t}</span>
+                  ))}
+                </div>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+/* ───────────────────────── bookings ───────────────────────── */
+
+function Bookings({ reservations, now, setReservations }: {
+  reservations: Reservation[]; now: number
+  setReservations: (f: (r: Reservation[]) => Reservation[]) => void
+}) {
+  const upcoming = reservations
+    .filter(r => r.status === 'booked')
+    .sort((a, b) => a.time - b.time)
+
+  return (
+    <Card>
+      <h2 className="font-semibold text-sm mb-2">Tonight's bookings</h2>
+      <ul className="space-y-1">
+        {upcoming.map(r => {
+          const mins = r.time - now
+          const soon = mins <= 15 && mins >= -10
+          const late = mins < -10
+          return (
+            <li key={r.id}
+              className={`flex items-center gap-2 text-xs py-1.5 px-2 rounded border
+                ${soon ? 'border-amber-500/50 bg-amber-500/10'
+                  : late ? 'border-rose-500/40 bg-rose-500/10'
+                  : 'border-transparent'}`}>
+              <span className="font-mono text-slate-300 w-11">{fmt(r.time)}</span>
+              <span className="flex-1 truncate">
+                {r.party.name} <span className="text-slate-500">· {r.party.size}</span>
+              </span>
+              <span className="font-mono text-slate-500 w-8">{r.tableIds?.join('+')}</span>
+              <span className={`w-16 text-right
+                ${late ? 'text-rose-400' : soon ? 'text-amber-300' : 'text-slate-600'}`}>
+                {late ? `${-mins}m late` : soon ? `in ${mins}m` : `in ${mins}m`}
+              </span>
+              {late && (
+                <button
+                  onClick={() => setReservations(rs => rs.map(x =>
+                    x.id === r.id ? { ...x, status: 'noshow' as const } : x))}
+                  className="text-[10px] text-rose-300 hover:text-rose-200 underline">
+                  no-show
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
+
+function Card({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="bg-[--color-panel] border border-[--color-edge] rounded-xl p-3.5">
+      {children}
+    </section>
+  )
+}

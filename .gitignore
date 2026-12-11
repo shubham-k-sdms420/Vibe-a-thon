@@ -28,3 +28,6 @@ secrets.json
 .cache/
 coverage/
 .pytest_cache/
+
+# my own prep notes - not part of the submission
+PLAYBOOK.md

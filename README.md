@@ -1,9 +1,172 @@
-# Vibe-a-thon
+# Tablekeeper
 
-Stark Vibe-a-thon — 11 December 2026. 90-minute build.
+A host-stand app for restaurant table reservations and seating management.
+Built in 90 minutes for the Stark Vibe-a-thon, 11 December 2026.
 
-The problem statement is released at 16:30 IST. This commit contains only
-environment scaffolding (`.gitignore`, `.env.example`, MCP server config);
-no solution code predates the event.
+![floor](docs/floor.png)
 
-Solution, approach write-up and prompt log land here after the start.
+---
+
+## The problem as I read it
+
+The brief has two halves — *reservations* and *seating management* — and they
+are not the same problem. Taking a booking is a form. Running a floor is not.
+
+The job I chose to solve is the one that happens at the host stand at 19:20 on
+a Friday: a party of four walks in, the host has about five seconds, and the
+decision they make is which table to give them.
+
+That decision is hard for a reason that isn't obvious until you look at it:
+**a restaurant is a scarce resource being packed in two dimensions at once —
+table size and time.** Both dimensions punish you.
+
+- Get the **size** wrong and you burn capacity. Put a couple on the 8-top at
+  19:00 and six seats are dead for the rest of service.
+- Get the **time** wrong and you double-book. A table that is free right now
+  may be reserved in 40 minutes; a party of four eats for about 80. Seat them
+  and you have guaranteed either a rushed table or a furious reservation.
+
+Nearly every "restaurant booking system" demo solves the first half and ignores
+the second. I went the other way: the booking list here is deliberately plain,
+and the thinking went into the floor.
+
+## Assumptions
+
+I had 90 minutes and no customer to ask, so I fixed these and moved on:
+
+- **One service, one restaurant.** Friday dinner, 15 tables. No multi-venue, no
+  multi-day. Seeded mid-service at 19:20 so the floor is interesting on load.
+- **Turn time is a function of party size** (2→60min, 4→80, 6→100, 8+→120).
+  A real deployment would learn this per restaurant from history. It's one
+  function, `predictTurn`, precisely so it can be swapped for a learned model.
+- **10 minutes to reset a table** between parties. Configurable constant.
+- **Reservations are pre-assigned to tables.** Real systems float this; fixing
+  it let me treat "is this table free later" as a straight lookup.
+- **No persistence.** State is in memory. A judge reloading the page should see
+  the same clean demo, and a database would have bought me nothing in 90 minutes.
+
+## Scope
+
+**In** — the host-stand loop, end to end:
+
+- Live floor plan: who's sitting where, when each table should free up
+- **Smart seating engine** that ranks every option and explains its reasoning
+- Walk-in queue with honest wait estimates derived from the actual floor
+- Natural-language intake via AI ("Sharma, 6, 8pm, birthday, highchair")
+- A scrubbable service clock, so the whole evening can be demonstrated in 20 seconds
+- Booking list with late / no-show flagging
+
+**Out, on purpose:**
+
+- *Guest-facing booking page.* Everyone builds this. It's the half of the
+  problem that's already solved.
+- *Drag-and-drop table merging.* Nice, but it's interaction polish on top of
+  logic that already exists (`combinesWith` handles the pairing).
+- *Persistence, auth, SMS.* Plumbing. It would have consumed the time that went
+  into the engine, and demonstrated nothing about the problem.
+
+## Approach
+
+**The decision that shaped everything: constraints are not preferences.**
+
+My first instinct was to score every table and show the top result — wasted
+seats as a penalty, booking conflicts as a bigger penalty. That's wrong, and
+it's wrong in a way that matters. A double-booked table isn't a worse option,
+it's *not an option*. If conflict is just a heavy penalty, then on a busy floor
+where everything scores badly, the system will eventually recommend one.
+
+So the engine splits the two cleanly:
+
+- **Hard exclusion** — if the party's meal plus reset would still be running
+  when the next booking arrives, the table is removed from consideration.
+  No score can rescue it.
+- **Soft scoring** — among what actually fits, rank by wasted seats
+  (`waste × 10`), with small penalties for combining tables and a bonus for a
+  requested section.
+
+**The second decision: show the rejected options.** A host who's told "use M2"
+and nothing else won't trust the app by Tuesday. So the panel lists what it
+turned down and why — *"P1 is booked at 20:45 — a party of 4 runs to 20:40,
+plus 10m to reset."* The host can overrule it; they know things the app doesn't.
+The app's job is to make the constraint visible in five seconds, not to be
+obeyed.
+
+**Wait times are computed, not guessed.** Every host quotes "about 20 minutes."
+Here the estimate comes from when current parties actually sat down plus their
+predicted turn, so it names the table you're waiting on. It also tracks quoted
+versus elapsed and turns red when you've overpromised — the moment a guest
+walks out.
+
+**The trade-off I accepted:** everything hangs on `predictTurn`, and a fixed
+lookup table is the weakest part of this. A party that lingers over dessert
+breaks the chain of estimates behind it. I chose a transparent wrong answer
+over a complicated one — it's visible, it's one function, and the honest fix is
+historical data I don't have.
+
+**With another 90 minutes** I'd make turn time adaptive (start from party size,
+correct from how long tables are *actually* running tonight), and add
+overbooking against a no-show rate, which is where the real money is.
+
+## Architecture
+
+```
+src/engine.ts    pure functions, no React — rankTables, estimateWait,
+                 predictTurn, occupancy. Testable in isolation.
+src/seed.ts      a Friday dinner service, mid-flow
+src/types.ts     Table, Party, Seating, Reservation, WaitEntry
+src/App.tsx      UI: floor plan, smart-seat panel, queue, bookings
+vite.config.ts   dev-server route POST /api/parse -> OpenRouter
+```
+
+The engine is deliberately free of React. Seating logic is the part worth
+testing and the part a real system would move server-side; it shouldn't be
+tangled in components.
+
+**On the API key:** the browser never sees it. `/api/parse` runs inside the Vite
+dev server, reads `.env` on the Node side, and returns parsed JSON. Putting an
+LLM key in client-side code is the standard hackathon mistake and it ships the
+key to anyone who opens devtools.
+
+## Run it
+
+```bash
+cd app
+npm install
+npm run dev          # http://localhost:5173
+```
+
+For the AI intake box, add a key at the repo root:
+
+```bash
+cp .env.example .env     # then paste your OpenRouter key
+```
+
+Everything else works without a key.
+
+## Try this in the demo
+
+1. Click **Thomas · 4** in the queue → suggests **M2**, exact fit, and lists
+   why M4 and P1 were rejected.
+2. Click **Gupta · 6** → *nothing* is available without breaking a booking.
+   The refusal is the feature.
+3. Drag the **service clock** to 20:30 → tables go overdue, bookings turn red.
+4. Type `Sharma, 4 people, birthday, outdoor` into the queue box → AI pulls out
+   name, size and tags.
+
+## How I used AI
+
+Claude Code (Opus 5) with four MCP servers, configured before the event:
+
+| | what it did |
+|---|---|
+| **playwright** | drove the running app, screenshotted it, and caught a wrong explanation string — the blocking message said "needs it until 20:40" while rejecting a 20:45 booking, hiding the 10-minute reset |
+| **context7** | current library docs instead of a stale guess at the Tailwind v4 setup |
+| **shadcn** / **chrome-devtools** | wired up, not needed in the end |
+
+What I delegated: scaffolding, layout, the repetitive React. What I decided
+myself: that hard constraints must be exclusions rather than penalties, that
+rejected options have to be visible, and what to cut.
+
+Full unedited prompt log: [PROMPTS.md](PROMPTS.md). Secrets are redacted
+automatically by `export_prompts.py` — a key pasted into chat would otherwise
+have ended up in this repo.

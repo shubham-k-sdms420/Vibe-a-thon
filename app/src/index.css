@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0d1117;
+  --color-panel: #151b23;
+  --color-edge: #253040;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-ink); color: #e6edf3; }
