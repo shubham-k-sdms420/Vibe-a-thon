@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Clock, Sparkles, AlertTriangle, Check, Loader2, Plus, RotateCcw, WifiOff,
+  LayoutGrid, BarChart3,
 } from 'lucide-react'
+import Insights from './Insights'
 import type { Reservation, Seating, Table, WaitEntry } from './types'
 import {
   fmt, occupancy, rankTables, waitlistBoard,
@@ -16,6 +18,7 @@ export default function App() {
   const [focus, setFocus] = useState<Focus>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
+  const [view, setView] = useState<'floor' | 'insights'>('floor')
 
   // The server owns the floor. Poll so a second host stand shows up here.
   const refresh = useCallback(async (first = false) => {
@@ -114,7 +117,21 @@ export default function App() {
         }}
       />
 
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-4 p-4 min-h-0">
+      <div className="flex-1 flex min-h-0">
+        <nav className="w-[72px] shrink-0 border-r border-[--color-edge] bg-[--color-panel]/60
+                        flex flex-col items-center gap-1 py-4">
+          <NavTab icon={<LayoutGrid size={19} />} label="Floor"
+            active={view === 'floor'} onClick={() => setView('floor')} />
+          <NavTab icon={<BarChart3 size={19} />} label="Insights"
+            active={view === 'insights'} onClick={() => setView('insights')} />
+        </nav>
+
+        {view === 'insights' ? (
+          <main className="flex-1 p-4 min-h-0">
+            <Insights tables={tables} seatings={seatings} reservations={reservations} />
+          </main>
+        ) : (
+        <main className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-4 p-4 min-h-0">
         <FloorPlan
           tables={tables} seatings={seatings} now={now} busyIds={busyIds}
           suggested={suggested?.tableIds ?? []}
@@ -148,7 +165,9 @@ export default function App() {
             }}
           />
         </aside>
-      </main>
+        </main>
+        )}
+      </div>
 
       {toast && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 bg-emerald-500 text-black
@@ -214,6 +233,20 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
         </div>
       </div>
     </header>
+  )
+}
+
+function NavTab({ icon, label, active, onClick }: {
+  icon: React.ReactNode; label: string; active: boolean; onClick: () => void
+}) {
+  return (
+    <button onClick={onClick}
+      className={`w-full flex flex-col items-center gap-1 py-2.5 text-[10px] transition
+        border-l-2 ${active
+          ? 'border-[--color-brass] text-[--color-brass] bg-[--color-brass]/8'
+          : 'border-transparent text-[#9c8a76] hover:text-[#f0e6da]'}`}>
+      {icon}{label}
+    </button>
   )
 }
 

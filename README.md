@@ -5,6 +5,8 @@ Built in 90 minutes for the Stark Vibe-a-thon, 11 December 2026.
 
 ![floor](docs/floor.png)
 
+![insights](docs/insights.png)
+
 ---
 
 ## The problem as I read it
@@ -57,6 +59,7 @@ I had 90 minutes and no customer to ask, so I fixed these and moved on:
   becomes a **walk-in**
 - A scrubbable service clock, so the whole evening can be demonstrated in 20 seconds
 - Booking list with late / no-show flagging
+- An **Insights** tab: where the night's capacity actually went
 
 **Out, on purpose:**
 
@@ -158,8 +161,17 @@ key to anyone who opens devtools.
 ## Run it
 
 ```bash
-cd server && npm install && cd ../app && npm install
-npm run dev:all        # starts the API and the web app together
+./start.sh
+```
+
+That is the whole thing. It checks your Node version, installs anything missing,
+warns you if there is no API key, frees the ports if a previous run is still
+holding them, waits for the API to answer before starting the web app, and shuts
+both down together on Ctrl+C.
+
+```bash
+./start.sh --fresh    # also wipe the database for a clean demo floor
+./stop.sh             # if something is left running
 ```
 
 Open http://localhost:5173. The database builds and seeds itself on first run.
@@ -171,6 +183,29 @@ cp .env.example .env     # then paste your OpenRouter key
 ```
 
 Everything else works without a key.
+
+## Insights
+
+A floor plan tells you about *now*. The Insights tab answers the question the
+owner asks on Monday: where did the night's capacity actually go?
+
+- **Seats held versus guests eating, by hour.** The chart this whole app exists
+  for. Both series are seats, so they share one axis; the gap between them is
+  revenue sitting at an occupied table with nobody in the chair.
+- **Guests arriving by hour**, split into already-seated and still-to-come.
+- **How hard each table works** — share of service committed, worst last. On
+  the seeded service five tables are at zero. Those tables earned nothing, and
+  that is invisible on a floor plan.
+
+Every number is derived from the same floor state the host is looking at. There
+is no separate analytics store, so the dashboard cannot disagree with the room.
+
+**On the chart colours:** the two series are slots 4 and 3 of a standard
+categorical ramp, stepped for a dark surface and then *checked with a
+validator* rather than eyeballed — lightness band, chroma floor, contrast, and
+colour-blind separation (normal-vision ΔE 21.1, worst-case CVD ΔE 11.1). My
+first instinct, the brass and sage already used elsewhere in the app, failed:
+ΔE 12.1, below the readable floor even for full colour vision.
 
 ## Tests
 
@@ -240,6 +275,7 @@ Claude Code (Opus 5) with four MCP servers, configured before the event:
 | | what it did |
 |---|---|
 | **playwright** | drove the running app, screenshotted it, and caught a wrong explanation string — the blocking message said "needs it until 20:40" while rejecting a 20:45 booking, hiding the 10-minute reset |
+| **dataviz validator** | rejected the chart palette I picked by eye, and gave me one that passes for colour-blind readers |
 | **sqlite + curl checks** | caught a real bug the browser could not: the API happily sat a party of 6 at a 4-seat table, because the guard only checked *blocked* options and not whether the table was a valid option at all |
 | **context7** | current library docs instead of a stale guess at the Tailwind v4 setup |
 | **shadcn** / **chrome-devtools** | wired up, not needed in the end |
