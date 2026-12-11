@@ -118,7 +118,7 @@ export default function App() {
       />
 
       <div className="flex-1 flex min-h-0">
-        <nav className="w-[72px] shrink-0 border-r border-[--color-edge] bg-[--color-panel]/60
+        <nav className="w-[72px] shrink-0 border-r border-line bg-cream
                         flex flex-col items-center gap-1 py-4">
           <NavTab icon={<LayoutGrid size={19} />} label="Floor"
             active={view === 'floor'} onClick={() => setView('floor')} />
@@ -170,7 +170,7 @@ export default function App() {
       </div>
 
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 bg-emerald-500 text-black
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 bg-forest text-white
                         font-medium px-4 py-2 rounded-lg shadow-xl text-sm">{toast}</div>
       )}
     </div>
@@ -185,16 +185,16 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
   state: FloorState | null; offline: boolean; onReset: () => void
 }) {
   return (
-    <header className="border-b border-[--color-edge] bg-[--color-panel]/80 backdrop-blur
-                       px-5 py-3 shadow-[0_1px_0_rgba(201,162,39,.18)]">
+    <header className="border-b border-line bg-surface
+                       px-5 py-3 shadow-[0_1px_0_rgba(23,77,58,.08)]">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div>
-          <h1 className="display text-2xl tracking-tight text-[--color-brass] leading-none">
+          <h1 className="display text-2xl tracking-tight text-forest leading-none">
             Tablekeeper
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted">
             {offline
-              ? <span className="text-rose-400 flex items-center gap-1">
+              ? <span className="text-bad flex items-center gap-1">
                   <WifiOff size={11} /> floor api offline — run npm run dev:all
                 </span>
               : `Host stand · Friday dinner · ${state?.tables.length ?? 0} tables`}
@@ -202,17 +202,17 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
         </div>
 
         <div className="flex items-center gap-3">
-          <Clock size={16} className="text-slate-400" />
-          <span className="display text-3xl tabular-nums text-[#f3e7d3] leading-none">
+          <Clock size={16} className="text-muted" />
+          <span className="display text-3xl tabular-nums text-ink leading-none">
             {fmt(now)}
           </span>
           <input
             type="range" min={state?.serviceStart ?? 0} max={23 * 60} step={5}
             value={now} onChange={e => setNow(+e.target.value)}
-            className="w-44 accent-[--color-brass]"
+            className="w-44 accent-forest-2"
             title="Scrub the service clock"
           />
-          <span className="text-xs text-slate-500 w-28">drag to run the service</span>
+          <span className="text-xs text-muted w-28">drag to run the service</span>
         </div>
 
         <div className="flex items-center gap-5 ml-auto text-sm flex-wrap justify-end">
@@ -226,8 +226,8 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
           <button
             onClick={onReset}
             title="put the demo floor back to the start of service"
-            className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200
-                       border border-[--color-edge] rounded px-2 py-1.5">
+            className="flex items-center gap-1 text-xs text-muted hover:text-ink
+                       border border-line rounded-lg px-2 py-1.5 bg-white">
             <RotateCcw size={12} /> reset
           </button>
         </div>
@@ -243,8 +243,8 @@ function NavTab({ icon, label, active, onClick }: {
     <button onClick={onClick}
       className={`w-full flex flex-col items-center gap-1 py-2.5 text-[10px] transition
         border-l-2 ${active
-          ? 'border-[--color-brass] text-[--color-brass] bg-[--color-brass]/8'
-          : 'border-transparent text-[#9c8a76] hover:text-[#f0e6da]'}`}>
+          ? 'border-forest text-forest bg-white'
+          : 'border-transparent text-muted hover:text-forest'}`}>
       {icon}{label}
     </button>
   )
@@ -253,12 +253,12 @@ function NavTab({ icon, label, active, onClick }: {
 function Stat({ label, value, tone = 'ok' }: {
   label: string; value: string; tone?: 'ok' | 'warn' | 'bad'
 }) {
-  const c = tone === 'bad' ? 'text-rose-400'
-    : tone === 'warn' ? 'text-[--color-brass]' : 'text-[#f3e7d3]'
+  const c = tone === 'bad' ? 'text-bad'
+    : tone === 'warn' ? 'text-warn' : 'text-ink'
   return (
     <div className="text-right">
       <div className={`display text-2xl tabular-nums leading-none ${c}`}>{value}</div>
-      <div className="text-[10px] uppercase tracking-wide text-slate-500 mt-1">{label}</div>
+      <div className="text-[10px] uppercase tracking-wide text-muted mt-1">{label}</div>
     </div>
   )
 }
@@ -281,13 +281,13 @@ function FloorPlan({
   )
 
   return (
-    <section className="floor bg-[--color-panel] border border-[--color-edge] rounded-2xl
+    <section className="floor bg-surface border border-line rounded-2xl
                         relative overflow-hidden h-full min-h-[480px]
-                        shadow-[inset_0_0_120px_rgba(0,0,0,.55)]">
+                        shadow-[0_1px_2px_rgba(37,37,37,.04)]">
       <div className="absolute inset-0 px-2 pt-4 pb-12">
         {(['Window', 'Main', 'Patio', 'Bar'] as const).map((s, i) => (
           <div key={s}
-            className="absolute top-2 text-[10px] uppercase tracking-widest text-slate-600"
+            className="absolute top-2 text-[10px] uppercase tracking-widest text-muted"
             style={{ left: `${[5, 28, 72, 88][i]}%` }}>{s}</div>
         ))}
 
@@ -300,14 +300,19 @@ function FloorPlan({
           const over = seating && now >= seating.seatedAt + seating.predictedTurn
           const frees = seating ? seating.seatedAt + seating.predictedTurn : 0
 
+          // Four states, four reserved colours: available, occupied,
+          // needs clearing, and reserved-soon.
+          const reservedSoon = !seating && nb && nb.time - now <= 60
           const base = seating
             ? over
-              ? 'bg-[#c2410c]/20 border-[#f97316]/70'
-              : 'bg-[#c9a227]/12 border-[#c9a227]/55'
-            : 'bg-black/25 border-[#5b4a3a]'
+              ? 'bg-warn/18 border-warn'
+              : 'bg-bad/10 border-bad/70'
+            : reservedSoon
+              ? 'bg-blue/10 border-blue/60'
+              : 'bg-ok/10 border-ok/55'
           const ring = isSuggested
-            ? 'ring-[3px] ring-[#8fb996] border-[#8fb996] bg-[#8fb996]/20 scale-105 glow-brass'
-            : blockedWhy ? 'border-rose-500/60 bg-rose-500/8' : ''
+            ? 'ring-[3px] ring-forest border-forest bg-forest/12 scale-105'
+            : blockedWhy ? 'border-bad bg-bad/8' : ''
           // While choosing a table, fade everything that is not a real option
           // so the eye lands on the handful that are.
           const dim = picking && (!free || blockedWhy) ? 'opacity-40' : ''
@@ -324,7 +329,7 @@ function FloorPlan({
               title={blockedWhy ?? (seating ? 'click to clear this table'
                 : nb ? `next booking ${fmt(nb.time)} · ${nb.party.name}` : 'open')}
               style={{ left: `${t.x}%`, top: `${t.y}%` }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-xl border-2
+              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 lift
                           px-3 py-2.5 w-[124px] text-left transition-all
                           ${base} ${ring} ${dim}
                           ${clickable ? 'cursor-pointer hover:brightness-150' : ''}`}
@@ -336,17 +341,20 @@ function FloorPlan({
 
               {seating ? (
                 <>
-                  <div className="text-xs truncate text-[#f3e7d3] font-medium">
+                  <div className="text-xs truncate text-ink font-medium">
                     {seating.party.name}
                   </div>
-                  <div className={`text-[11px] ${over ? 'text-orange-300 font-medium' : 'text-[#c9a227]/80'}`}>
-                    {over ? 'overdue — tap to clear' : `till ${fmt(frees)}`}
+                  <div className={`text-[11px] ${over ? 'text-warn font-semibold' : 'text-muted'}`}>
+                    {over ? 'needs clearing — tap' : `till ${fmt(frees)}`}
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="text-xs text-[#8fb996] font-medium">open</div>
-                  <div className="text-[11px] text-[#9c8a76] truncate">
+                  <div className={`text-xs font-semibold
+                    ${reservedSoon ? 'text-blue' : 'text-ok'}`}>
+                    {reservedSoon ? 'reserved soon' : 'available'}
+                  </div>
+                  <div className="text-[11px] text-muted truncate">
                     {nb ? `${fmt(nb.time)} ${nb.party.name}` : 'free all night'}
                   </div>
                 </>
@@ -357,17 +365,17 @@ function FloorPlan({
       </div>
 
       <div className="absolute bottom-0 inset-x-0 flex items-center justify-center gap-4
-                      px-3 py-2 text-[11px] bg-black/40 border-t border-[--color-edge]">
-        <Key swatch="bg-black/40 border-[#5b4a3a]" label="open" />
-        <Key swatch="bg-[#c9a227]/25 border-[#c9a227]" label="eating" />
-        <Key swatch="bg-[#c2410c]/30 border-[#f97316]" label="overdue · tap to clear" />
-        <Key swatch="bg-[#8fb996]/30 border-[#8fb996]" label="suggested" />
-        <Key swatch="bg-rose-500/15 border-rose-500" label="would clash with a booking" />
+                      px-3 py-2 text-[11px] bg-cream border-t border-line">
+        <Key swatch="bg-ok/18 border-ok" label="available" />
+        <Key swatch="bg-bad/15 border-bad" label="occupied" />
+        <Key swatch="bg-warn/20 border-warn" label="needs clearing" />
+        <Key swatch="bg-forest/15 border-forest" label="suggested" />
+        <Key swatch="bg-blue/15 border-blue" label="reserved soon" />
       </div>
 
       {picking && (
         <div className="absolute bottom-14 left-1/2 -translate-x-1/2 text-xs font-medium
-                        bg-[#8fb996] text-[#14110e] px-4 py-2 rounded-full shadow-xl">
+                        bg-forest text-white px-4 py-2 rounded-full shadow-xl">
           tap a green table, or press Seat on the right
         </div>
       )}
@@ -388,10 +396,10 @@ function SmartSeat({ party, candidates, suggested, onSeat, onCancel }: {
     return (
       <Card>
         <div className="flex items-start gap-2.5">
-          <Sparkles size={16} className="text-[--color-brass] mt-0.5 shrink-0" />
-          <div className="text-sm text-slate-300">
+          <Sparkles size={16} className="text-forest mt-0.5 shrink-0" />
+          <div className="text-sm text-ink">
             Tap a party in the queue below.
-            <div className="text-xs text-slate-500 mt-0.5">
+            <div className="text-xs text-muted mt-0.5">
               You'll get the best table, and the reason the others were rejected.
             </div>
           </div>
@@ -404,27 +412,27 @@ function SmartSeat({ party, candidates, suggested, onSeat, onCancel }: {
     <Card>
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-semibold flex items-center gap-2 text-sm">
-          <Sparkles size={15} className="text-[--color-brass]" />
+          <Sparkles size={15} className="text-forest" />
           Seat {party.name} · {party.size} guests
         </h2>
-        <button onClick={onCancel} className="text-xs text-slate-500 hover:text-slate-300">
+        <button onClick={onCancel} className="text-xs text-muted hover:text-ink">
           cancel
         </button>
       </div>
 
       {suggested ? (
-        <div className="rounded-xl border border-[#8fb996]/50 bg-[#8fb996]/12 p-3.5 mb-3">
+        <div className="rounded-xl border border-ok/45 bg-ok/10 p-3.5 mb-3">
           <div className="flex items-center justify-between">
-            <span className="display text-2xl text-[#f3e7d3]">{suggested.tableIds.join(' + ')}</span>
+            <span className="display text-2xl text-ink">{suggested.tableIds.join(' + ')}</span>
             <button
               onClick={() => onSeat(suggested.tableIds)}
-              className="bg-[#8fb996] text-[#14110e] text-sm font-bold px-4 py-2
+              className="bg-forest text-white text-sm font-bold px-4 py-2
                          rounded-lg hover:brightness-110 active:scale-95 transition
                          flex items-center gap-1.5 shadow-lg">
               <Check size={16} /> Seat here
             </button>
           </div>
-          <p className="text-xs text-[#cfe0d1] mt-2">{suggested.reason}</p>
+          <p className="text-xs text-forest mt-2">{suggested.reason}</p>
         </div>
       ) : (
         <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 mb-3 text-xs
@@ -434,18 +442,18 @@ function SmartSeat({ party, candidates, suggested, onSeat, onCancel }: {
         </div>
       )}
 
-      <div className="text-[10px] uppercase tracking-wide text-slate-500 mb-1.5">
+      <div className="text-[10px] uppercase tracking-wide text-muted mb-1.5">
         other options · why they rank lower
       </div>
       <ul className="space-y-1">
         {candidates.filter(c => c !== suggested).map(c => (
           <li key={c.tableIds.join()}
-            className="flex items-start gap-2 text-xs py-1 border-t border-[--color-edge]/70">
+            className="flex items-start gap-2 text-xs py-1 border-t border-line">
             <span className={`font-mono shrink-0 w-16
-                              ${c.blocked ? 'text-rose-400' : 'text-slate-300'}`}>
+                              ${c.blocked ? 'text-bad' : 'text-ink'}`}>
               {c.tableIds.join('+')}
             </span>
-            <span className="text-slate-400 leading-snug">{c.reason}</span>
+            <span className="text-muted leading-snug">{c.reason}</span>
           </li>
         ))}
       </ul>
@@ -495,7 +503,7 @@ function Waitlist({ board, activeId, onFocus, onAdd, onBook, now }: {
     <Card>
       <div className="flex items-baseline justify-between mb-2">
         <h2 className="font-semibold text-sm">Walk-in queue</h2>
-        <span className="text-[11px] text-slate-500">
+        <span className="text-[11px] text-muted">
           {board.length} waiting{board.filter(b => b.est.minutes === 0).length > 0
             && ` · ${board.filter(b => b.est.minutes === 0).length} can sit now`}
         </span>
@@ -506,24 +514,24 @@ function Waitlist({ board, activeId, onFocus, onAdd, onBook, now }: {
           value={text} onChange={e => setText(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && parse()}
           placeholder='"Sharma, 4, 8pm, birthday" or "couple, no booking"'
-          className="flex-1 bg-black/30 border border-[--color-edge] rounded px-2 py-1.5
-                     text-xs placeholder:text-slate-600 focus:outline-none
-                     focus:border-[--color-brass]/70"
+          className="flex-1 bg-white border border-line rounded px-2 py-1.5
+                     text-xs placeholder:text-muted focus:outline-none
+                     focus:border-forest"
         />
         <button onClick={parse} disabled={busy}
-          className="bg-slate-700 hover:bg-slate-600 rounded px-2.5 text-xs
+          className="bg-forest text-white hover:brightness-125 rounded px-2.5 text-xs
                      flex items-center gap-1 disabled:opacity-50">
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} add
         </button>
       </div>
-      <p className="text-[10px] text-slate-600 mb-3">
+      <p className="text-[10px] text-muted mb-3">
         plain English — a time makes it a booking, no time makes it a walk-in
       </p>
-      {err && <p className="text-[11px] text-rose-400 mb-2">{err}</p>}
+      {err && <p className="text-[11px] text-bad mb-2">{err}</p>}
 
       <ul className="space-y-1.5">
         {board.length === 0 && (
-          <li className="text-xs text-slate-500 border border-dashed border-[--color-edge]
+          <li className="text-xs text-muted border border-dashed border-line
                          rounded-lg py-4 text-center">
             Nobody waiting. Type a walk-in above to add one.
           </li>
@@ -534,34 +542,34 @@ function Waitlist({ board, activeId, onFocus, onAdd, onBook, now }: {
               onClick={() => onFocus(w.id)}
               className={`w-full text-left rounded-lg border px-2.5 py-2 transition
                 ${activeId === w.id
-                  ? 'border-[#8fb996]/60 bg-[#8fb996]/12'
-                  : 'border-[--color-edge] hover:border-[#6b5a48] bg-black/25'}`}>
+                  ? 'border-forest bg-cream'
+                  : 'border-line hover:border-forest/40 bg-white'}`}>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-slate-700 text-[10px]
-                                   grid place-items-center text-slate-300 shrink-0">
+                  <span className="w-5 h-5 rounded-full bg-cream border border-line text-[10px]
+                                   grid place-items-center text-ink shrink-0">
                     {i + 1}
                   </span>
                   {w.party.name}
-                  <span className="text-slate-500">· {w.party.size} guests</span>
+                  <span className="text-muted">· {w.party.size} guests</span>
                 </span>
                 <span className={`text-xs font-mono
-                  ${w.est.minutes === 0 ? 'text-[#8fb996]'
-                    : w.overQuote ? 'text-rose-400' : 'text-slate-300'}`}>
+                  ${w.est.minutes === 0 ? 'text-ok font-semibold'
+                    : w.overQuote ? 'text-bad' : 'text-ink'}`}>
                   {w.est.minutes === 0 ? 'ready' : `~${w.est.minutes}m`}
                 </span>
               </div>
               <div className="flex items-center justify-between mt-0.5">
-                <span className="text-[10px] text-slate-500 truncate pr-2">{w.est.via}</span>
+                <span className="text-[10px] text-muted truncate pr-2">{w.est.via}</span>
                 <span className={`text-[10px] shrink-0
-                  ${w.overQuote ? 'text-rose-400' : 'text-slate-600'}`}>
+                  ${w.overQuote ? 'text-bad' : 'text-muted'}`}>
                   waited {w.waited}m / quoted {w.quotedWait}m
                 </span>
               </div>
               {w.party.tags.length > 0 && (
                 <div className="flex gap-1 mt-1">
                   {w.party.tags.map(t => (
-                    <span key={t} className="text-[9px] bg-slate-700/70 text-slate-300
+                    <span key={t} className="text-[9px] bg-cream border border-line text-forest
                                              px-1.5 py-0.5 rounded">{t}</span>
                   ))}
                 </div>
@@ -598,13 +606,13 @@ function Bookings({ reservations, now, onNoShow }: {
                 ${soon ? 'border-amber-500/50 bg-amber-500/10'
                   : late ? 'border-rose-500/40 bg-rose-500/10'
                   : 'border-transparent'}`}>
-              <span className="font-mono text-slate-300 w-11">{fmt(r.time)}</span>
+              <span className="font-mono text-ink w-11">{fmt(r.time)}</span>
               <span className="flex-1 truncate">
-                {r.party.name} <span className="text-slate-500">· {r.party.size}</span>
+                {r.party.name} <span className="text-muted">· {r.party.size}</span>
               </span>
-              <span className="font-mono text-slate-500 w-8">{r.tableIds?.join('+')}</span>
+              <span className="font-mono text-muted w-8">{r.tableIds?.join('+')}</span>
               <span className={`w-16 text-right
-                ${late ? 'text-rose-400' : soon ? 'text-amber-300' : 'text-slate-600'}`}>
+                ${late ? 'text-bad' : soon ? 'text-amber-300' : 'text-muted'}`}>
                 {late ? `${-mins}m late` : soon ? `in ${mins}m` : `in ${mins}m`}
               </span>
               {late && (
@@ -629,7 +637,7 @@ function SeatDots({ seats, filled }: { seats: number; filled: number }) {
       {Array.from({ length: seats }).map((_, i) => (
         <span key={i}
           className={`w-[5px] h-[5px] rounded-full
-            ${i < filled ? 'bg-sky-300' : 'bg-slate-500/50'}`} />
+            ${i < filled ? 'bg-forest' : 'bg-line'}`} />
       ))}
     </span>
   )
@@ -637,7 +645,7 @@ function SeatDots({ seats, filled }: { seats: number; filled: number }) {
 
 function Key({ swatch, label }: { swatch: string; label: string }) {
   return (
-    <span className="flex items-center gap-1.5 text-slate-400">
+    <span className="flex items-center gap-1.5 text-muted">
       <span className={`w-3 h-3 rounded border ${swatch}`} />{label}
     </span>
   )
@@ -645,8 +653,7 @@ function Key({ swatch, label }: { swatch: string; label: string }) {
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <section className="bg-[--color-panel]/90 border border-[--color-edge] rounded-2xl p-4
-                        shadow-[0_10px_30px_-18px_rgba(0,0,0,.9)]">
+    <section className="card p-4">
       {children}
     </section>
   )

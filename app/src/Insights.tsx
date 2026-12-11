@@ -7,25 +7,27 @@ import type { Reservation, Seating, Table } from './types'
 import { capacityByHour, coversByHour, summary, tableUtilisation } from './insights'
 
 /*
- * Chart palette: slots 4 and 3 of the reference categorical ramp, stepped for a
- * dark surface and checked with the validator against #1e1813 — all six checks
- * pass (normal-vision ΔE 21.1, worst CVD ΔE 11.1). Not eyeballed.
+ * Chart palette: forest green and the brand terracotta, checked with the
+ * validator against the #FAFAF7 surface — all six checks pass. The literal
+ * brand green (#174D3A) failed the chroma floor, so it is stepped to #0b8457
+ * for marks only; the darker green stays for text and chrome.
  */
-const BRASS = '#d28e05'
-const AQUA = '#00a888'
-const GRID = '#3a2d23'
-const INK = '#9c8a76'
+const GREEN = '#0b8457'
+const CLAY = '#D98262'
+const GRID = '#E7E2D8'
+const INK = '#6E6A62'
 
 const axis = { stroke: INK, fontSize: 11, tickLine: false, axisLine: false }
 
 function tip(label: string) {
   return {
     contentStyle: {
-      background: '#17120f', border: '1px solid #3a2d23', borderRadius: 10,
-      fontSize: 12, color: '#f0e6da',
+      background: '#FFFFFF', border: '1px solid #E7E2D8', borderRadius: 10,
+      fontSize: 12, color: '#252525',
+      boxShadow: '0 8px 24px -12px rgba(37,37,37,.3)',
     },
     labelStyle: { color: INK, marginBottom: 4 },
-    cursor: { fill: 'rgba(255,255,255,.04)' },
+    cursor: { fill: 'rgba(23,77,58,.05)' },
     labelFormatter: (v: React.ReactNode) => `${label} ${v}`,
   }
 }
@@ -63,8 +65,8 @@ export default function Insights({ tables, seatings, reservations }: {
             <YAxis {...axis} />
             <Tooltip {...tip('')} />
             <Legend wrapperStyle={{ fontSize: 11, color: INK }} iconType="circle" iconSize={8} />
-            <Bar dataKey="locked" name="seats held" fill={BRASS} radius={[4, 4, 0, 0]} maxBarSize={26} />
-            <Bar dataKey="eating" name="guests eating" fill={AQUA} radius={[4, 4, 0, 0]} maxBarSize={26} />
+            <Bar dataKey="locked" name="seats held" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={26} />
+            <Bar dataKey="eating" name="guests eating" fill={CLAY} radius={[4, 4, 0, 0]} maxBarSize={26} />
           </BarChart>
         </ResponsiveContainer>
       </Panel>
@@ -79,8 +81,8 @@ export default function Insights({ tables, seatings, reservations }: {
             <YAxis {...axis} />
             <Tooltip {...tip('')} />
             <Legend wrapperStyle={{ fontSize: 11, color: INK }} iconType="circle" iconSize={8} />
-            <Bar dataKey="seated" name="already seated" stackId="a" fill={AQUA} maxBarSize={30} />
-            <Bar dataKey="booked" name="booked to arrive" stackId="a" fill={BRASS}
+            <Bar dataKey="seated" name="already seated" stackId="a" fill={CLAY} maxBarSize={30} />
+            <Bar dataKey="booked" name="booked to arrive" stackId="a" fill={GREEN}
               radius={[4, 4, 0, 0]} maxBarSize={30} />
           </BarChart>
         </ResponsiveContainer>
@@ -103,7 +105,7 @@ export default function Insights({ tables, seatings, reservations }: {
               {util.map(u => (
                 // One measure, so colour carries state, not identity: a table
                 // doing nothing is a problem, not another series.
-                <Cell key={u.table} fill={u.pct === 0 ? '#7a2f2f' : BRASS} />
+                <Cell key={u.table} fill={u.pct === 0 ? '#D9534F' : GREEN} />
               ))}
             </Bar>
           </BarChart>
@@ -117,14 +119,14 @@ function Kpi({ icon, label, value, note, tone = 'ok' }: {
   icon: React.ReactNode; label: string; value: React.ReactNode
   note: string; tone?: 'ok' | 'warn' | 'bad'
 }) {
-  const c = tone === 'bad' ? 'text-rose-400' : tone === 'warn' ? 'text-[#d28e05]' : 'text-[#f3e7d3]'
+  const c = tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-ink'
   return (
-    <div className="bg-[--color-panel]/90 border border-[--color-edge] rounded-2xl p-3.5">
-      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-[#9c8a76]">
-        <span className="text-[--color-brass]">{icon}</span>{label}
+    <div className="card p-3.5 lift">
+      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted">
+        <span className="text-forest">{icon}</span>{label}
       </div>
       <div className={`display text-3xl mt-1.5 leading-none ${c}`}>{value}</div>
-      <div className="text-[11px] text-[#9c8a76] mt-1.5">{note}</div>
+      <div className="text-[11px] text-muted mt-1.5">{note}</div>
     </div>
   )
 }
@@ -133,9 +135,9 @@ function Panel({ title, caption, children }: {
   title: string; caption: string; children: React.ReactNode
 }) {
   return (
-    <section className="bg-[--color-panel]/90 border border-[--color-edge] rounded-2xl p-4">
-      <h3 className="display text-base text-[#f3e7d3]">{title}</h3>
-      <p className="text-[11px] text-[#9c8a76] mb-3 mt-0.5">{caption}</p>
+    <section className="card p-4">
+      <h3 className="display text-base text-ink">{title}</h3>
+      <p className="text-[11px] text-muted mb-3 mt-0.5">{caption}</p>
       {children}
     </section>
   )

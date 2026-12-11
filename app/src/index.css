@@ -1,37 +1,51 @@
 @import "tailwindcss";
 
 /*
- * A dining room at night, not a SaaS dashboard: warm charcoal, brass, and
- * candle-amber. Tables are drawn as the shapes they actually are — rounds for
- * twos, squares for fours, long tops for parties — so the screen reads like
- * the room the host is standing in.
+ * Palette: deep forest green, warm cream, soft terracotta on off-white.
+ * Status colours are reserved — they mean a table state and are never reused
+ * as decoration.
  */
 @theme {
-  --color-ink:   #15100d;
-  --color-panel: #1e1813;
-  --color-edge:  #3a2d23;
-  --color-brass: #c9a227;
-  --color-sage:  #8fb996;
+  --color-bg:       #FAFAF7;
+  --color-surface:  #FFFFFF;
+  --color-cream:    #F8F5EF;
+  --color-forest:   #174D3A;
+  --color-forest-2: #0b8457;
+  --color-clay:     #D98262;
+  --color-ok:       #2E9D68;
+  --color-warn:     #E6A23C;
+  --color-bad:      #D9534F;
+  --color-blue:     #3B7DD8;
+  --color-ink:      #252525;
+  --color-muted:    #6E6A62;
+  --color-line:     #E7E2D8;
 }
 
 html, body, #root { height: 100%; }
 
 body {
-  background:
-    radial-gradient(1200px 700px at 18% -10%, #2a1f17 0%, transparent 60%),
-    radial-gradient(900px 600px at 95% 110%, #241b20 0%, transparent 55%),
-    var(--color-ink);
-  color: #f0e6da;
-  font-feature-settings: "ss01";
+  background: var(--color-bg);
+  color: var(--color-ink);
 }
 
-.display { font-family: ui-serif, Georgia, "Times New Roman", serif; }
+.display {
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  letter-spacing: -0.01em;
+}
 
-/* Faint parquet, so the floor reads as a floor. */
+/* Faint parquet, so the floor reads as a floor rather than a grid of cards. */
 .floor {
   background-image:
-    repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 46px),
-    repeating-linear-gradient(0deg,  rgba(255,255,255,.018) 0 1px, transparent 1px 46px);
+    repeating-linear-gradient(90deg, rgba(23,77,58,.045) 0 1px, transparent 1px 46px),
+    repeating-linear-gradient(0deg,  rgba(23,77,58,.045) 0 1px, transparent 1px 46px);
 }
 
-.glow-brass { box-shadow: 0 0 0 1px rgba(201,162,39,.35), 0 8px 28px -8px rgba(201,162,39,.45); }
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(37,37,37,.04), 0 8px 24px -16px rgba(37,37,37,.18);
+}
+
+.lift { transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; }
+.lift:hover { transform: translateY(-1px); box-shadow: 0 10px 28px -14px rgba(37,37,37,.3); }
