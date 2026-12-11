@@ -42,8 +42,8 @@ I had 90 minutes and no customer to ask, so I fixed these and moved on:
 - **10 minutes to reset a table** between parties. Configurable constant.
 - **Reservations are pre-assigned to tables.** Real systems float this; fixing
   it let me treat "is this table free later" as a straight lookup.
-- **No persistence.** State is in memory. A judge reloading the page should see
-  the same clean demo, and a database would have bought me nothing in 90 minutes.
+- **One shared floor, no login.** Every station sees the same service. Who did
+  what is an audit question, and nobody is attacking a host stand.
 
 ## Scope
 
@@ -64,8 +64,8 @@ I had 90 minutes and no customer to ask, so I fixed these and moved on:
   problem that's already solved.
 - *Drag-and-drop table merging.* Nice, but it's interaction polish on top of
   logic that already exists (`combinesWith` handles the pairing).
-- *Persistence, auth, SMS.* Plumbing. It would have consumed the time that went
-  into the engine, and demonstrated nothing about the problem.
+- *Auth, SMS, multi-venue.* Plumbing. It would have cost the time that went into
+  the engine and demonstrated nothing about the problem.
 
 ## Approach
 
@@ -105,6 +105,16 @@ breaks the chain of estimates behind it. I chose a transparent wrong answer
 over a complicated one — it's visible, it's one function, and the honest fix is
 historical data I don't have.
 
+**Why there is a server at all.** A restaurant floor is not single-player. The
+host stand, the manager's tablet and the bar are all looking at the same
+fifteen tables, and the expensive mistake is two of them seating the same table
+within a few seconds of each other. So the browser is not allowed to be the
+source of truth: it suggests, and the server decides. Every seating request is
+re-checked server-side against the live floor, and a losing request comes back
+with the reason — *"M2 was just taken by someone else"* — rather than quietly
+overwriting. The same rule catches a stale tab that has been open for ten
+minutes.
+
 **With another 90 minutes** I'd make turn time adaptive (start from party size,
 correct from how long tables are *actually* running tonight), and add
 overbooking against a no-show rate, which is where the real money is.
@@ -112,17 +122,33 @@ overbooking against a no-show rate, which is where the real money is.
 ## Architecture
 
 ```
-src/engine.ts    pure functions, no React — rankTables, estimateWait,
-                 predictTurn, occupancy. Testable in isolation.
-src/seed.ts      a Friday dinner service, mid-flow
-src/types.ts     Table, Party, Seating, Reservation, WaitEntry
-src/App.tsx      UI: floor plan, smart-seat panel, queue, bookings
-vite.config.ts   dev-server route POST /api/parse -> OpenRouter
+app/src/engine.ts       pure functions, no React and no database —
+                        rankTables, estimateWait, predictTurn, occupancy
+app/src/engine.test.ts  10 tests pinning the rules above
+app/src/api.ts          thin client; the server's refusal messages pass through
+app/src/App.tsx         UI: floor plan, smart-seat panel, queue, bookings
+app/src/seed.ts         the demo floor, a Friday service mid-flow
+server/index.ts         Express API — validates, then writes
+server/db.ts            SQLite schema, seeding, reads
+server/floor.db         the floor (gitignored; recreated on first run)
 ```
 
-The engine is deliberately free of React. Seating logic is the part worth
-testing and the part a real system would move server-side; it shouldn't be
-tangled in components.
+**The engine imports nothing.** Not React, not the database, not Express. Both
+the browser and the server import the same file, so the suggestion you see and
+the rule the server enforces cannot drift apart — and the logic worth testing
+is testable without starting either of them.
+
+### API
+
+| | |
+|---|---|
+| `GET /api/state` | the whole floor |
+| `POST /api/seat` | seat a waiting party — **re-validated, can refuse with 409** |
+| `POST /api/clear` | party left, free the table |
+| `POST /api/waitlist` | add a walk-in |
+| `POST /api/reservations` | book ahead; server picks a table free *at that hour* |
+| `POST /api/parse` | plain English → structured booking, via OpenRouter |
+| `POST /api/reset` | restore the demo floor |
 
 **On the API key:** the browser never sees it. `/api/parse` runs inside the Vite
 dev server, reads `.env` on the Node side, and returns parsed JSON. Putting an
@@ -132,10 +158,11 @@ key to anyone who opens devtools.
 ## Run it
 
 ```bash
-cd app
-npm install
-npm run dev          # http://localhost:5173
+cd server && npm install && cd ../app && npm install
+npm run dev:all        # starts the API and the web app together
 ```
+
+Open http://localhost:5173. The database builds and seeds itself on first run.
 
 For the AI intake box, add a key at the repo root:
 
@@ -144,6 +171,18 @@ cp .env.example .env     # then paste your OpenRouter key
 ```
 
 Everything else works without a key.
+
+## Tests
+
+```bash
+cd app && npm test
+```
+
+Ten tests, all on the engine, each pinning a decision rather than an
+implementation detail — that a clash *excludes* a table instead of ranking it
+lower, that the reset buffer counts as well as the meal, that two tables are
+only pushed together when no single table fits, and that a wait estimate comes
+from when the current party actually leaves.
 
 ## Try this in the demo
 
@@ -156,6 +195,10 @@ Everything else works without a key.
    engine picks a table free *at 21:00*, not one free now.
 5. Type `a couple just walked in, no booking` → no time, so it joins the queue
    instead. Same box, same model, different outcome.
+6. **Open a second browser window side by side.** Seat a party in one; it
+   appears in the other within a couple of seconds. Try to seat the *same*
+   party in both and the slower window is refused, by name.
+7. Hit **reset** in the header to put the service back to 19:20.
 
 ## How I used AI
 
@@ -164,6 +207,7 @@ Claude Code (Opus 5) with four MCP servers, configured before the event:
 | | what it did |
 |---|---|
 | **playwright** | drove the running app, screenshotted it, and caught a wrong explanation string — the blocking message said "needs it until 20:40" while rejecting a 20:45 booking, hiding the 10-minute reset |
+| **sqlite + curl checks** | caught a real bug the browser could not: the API happily sat a party of 6 at a 4-seat table, because the guard only checked *blocked* options and not whether the table was a valid option at all |
 | **context7** | current library docs instead of a stale guess at the Tailwind v4 setup |
 | **shadcn** / **chrome-devtools** | wired up, not needed in the end |
 
