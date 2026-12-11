@@ -1,4 +1,4 @@
-# Tablekeeper
+# Maître
 
 A host-stand app for restaurant table reservations and seating management.
 Built in 90 minutes for the Stark Vibe-a-thon, 11 December 2026.
@@ -18,7 +18,7 @@ Tap any table for its details — and a confirmation before anything destructive
 Every reservation system I have used says **yes**. Yours is double-booked at
 20:00 and you find out at 20:00, with the guest in front of you.
 
-Tablekeeper says **no**, and says why — *"P1 is booked at 20:45; a party of 4
+Maître says **no**, and says why — *"P1 is booked at 20:45; a party of 4
 runs to 20:40, plus 10 minutes to reset."* A conflict is not a low-ranked
 option here, it is removed from the list entirely, and the host is shown what
 was removed so they can overrule it with information the app does not have.
@@ -34,6 +34,16 @@ The split matters: **the engine computes every fact, the model only chooses
 which ones matter and phrases them.** The model is handed calculated
 statements, never the raw floor, so it cannot invent a table or a time — and a
 host acting on an invented number would be worse off than with no brief at all.
+
+## The service clock
+
+The slider in the header moves the time. A real host watches it tick; to show
+a whole evening in a demo you need to reach 21:00 without waiting an hour.
+
+It is not a toy. Every figure on screen — which tables are free, what each
+party would be offered, the wait quotes, the whole Insights tab — is computed
+at that time. Drag it forward and you are not fast-forwarding a recording, you
+are asking the engine what the floor looks like then.
 
 ## The problem as I read it
 

@@ -214,29 +214,37 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div>
           <h1 className="display text-2xl tracking-tight text-forest leading-none">
-            Tablekeeper
+            Maître
           </h1>
           <p className="text-xs text-muted">
             {offline
               ? <span className="text-bad flex items-center gap-1">
                   <WifiOff size={11} /> floor api offline — run npm run dev:all
                 </span>
-              : `Host stand · Friday dinner · ${state?.tables.length ?? 0} tables`}
+              : `The host stand, thinking ahead · Friday dinner · ${state?.tables.length ?? 0} tables`}
           </p>
         </div>
 
+        {/* The service clock. A host would watch it tick; for a demo you need
+            to reach 21:00 without waiting an hour, so it is draggable. Every
+            figure on screen is computed at this time, so moving it shows the
+            floor as it will actually be. */}
         <div className="flex items-center gap-3">
           <Clock size={16} className="text-muted" />
           <span className="display text-3xl tabular-nums text-ink leading-none">
             {fmt(now)}
           </span>
-          <input
-            type="range" min={state?.serviceStart ?? 0} max={23 * 60} step={5}
-            value={now} onChange={e => setNow(+e.target.value)}
-            className="w-44 accent-forest-2"
-            title="Scrub the service clock"
-          />
-          <span className="text-xs text-muted w-28">drag to run the service</span>
+          <div className="flex flex-col gap-0.5">
+            <input
+              type="range" min={state?.serviceStart ?? 0} max={23 * 60} step={5}
+              value={now} onChange={e => setNow(+e.target.value)}
+              className="w-52 accent-forest-2"
+              title="Move the service clock — the whole floor recalculates"
+            />
+            <span className="text-[10px] text-muted leading-none">
+              drag to jump ahead — the floor recalculates at that time
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-5 ml-auto text-sm flex-wrap justify-end">

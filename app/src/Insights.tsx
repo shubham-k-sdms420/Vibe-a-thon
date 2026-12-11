@@ -39,6 +39,8 @@ export default function Insights({ tables, seatings, reservations }: {
   const capacity = capacityByHour(tables, seatings, reservations)
   const util = tableUtilisation(tables, seatings, reservations)
   const s = summary(tables, seatings, reservations)
+  const idle = util.filter(u => u.pct === 0).map(u => u.table)
+  const idleSeats = tables.filter(t => idle.includes(t.id)).reduce((a, t) => a + t.seats, 0)
 
   return (
     <div className="h-full overflow-y-auto pr-1 space-y-4">
@@ -55,18 +57,20 @@ export default function Insights({ tables, seatings, reservations }: {
           tone={s.wastedPeak > 6 ? 'bad' : s.wastedPeak > 3 ? 'warn' : 'ok'} />
       </div>
 
+      {/* The two hour-by-hour charts read as a pair, so they sit as one. */}
+      <div className="grid xl:grid-cols-2 gap-4">
       <Panel
         title="Seats held versus guests eating"
         caption="The gap is the cost of poor fit — capacity locked to a table with nobody in the chair.">
-        <ResponsiveContainer width="100%" height={200}>
+        <ResponsiveContainer width="100%" height={210}>
           <BarChart data={capacity} barGap={2} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
             <XAxis dataKey="hour" {...axis} />
             <YAxis {...axis} />
             <Tooltip {...tip('')} />
             <Legend wrapperStyle={{ fontSize: 11, color: INK }} iconType="circle" iconSize={8} />
-            <Bar dataKey="locked" name="seats held" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={26} />
-            <Bar dataKey="eating" name="guests eating" fill={CLAY} radius={[4, 4, 0, 0]} maxBarSize={26} />
+            <Bar dataKey="locked" name="seats held" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={40} />
+            <Bar dataKey="eating" name="guests eating" fill={CLAY} radius={[4, 4, 0, 0]} maxBarSize={40} />
           </BarChart>
         </ResponsiveContainer>
       </Panel>
@@ -74,25 +78,26 @@ export default function Insights({ tables, seatings, reservations }: {
       <Panel
         title="Guests arriving by hour"
         caption="Seated already, plus bookings still to walk in.">
-        <ResponsiveContainer width="100%" height={180}>
+        <ResponsiveContainer width="100%" height={210}>
           <BarChart data={covers} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
             <XAxis dataKey="hour" {...axis} />
             <YAxis {...axis} />
             <Tooltip {...tip('')} />
             <Legend wrapperStyle={{ fontSize: 11, color: INK }} iconType="circle" iconSize={8} />
-            <Bar dataKey="seated" name="already seated" stackId="a" fill={CLAY} maxBarSize={30} />
+            <Bar dataKey="seated" name="already seated" stackId="a" fill={CLAY} maxBarSize={44} />
             <Bar dataKey="booked" name="booked to arrive" stackId="a" fill={GREEN}
-              radius={[4, 4, 0, 0]} maxBarSize={30} />
+              radius={[4, 4, 0, 0]} maxBarSize={44} />
           </BarChart>
         </ResponsiveContainer>
       </Panel>
+      </div>
 
       <Panel
         title="How hard each table works"
         caption="Share of the 18:00–23:00 service committed. Anything at zero earned nothing tonight.">
-        {/* 24px a row, so fifteen tables each get a legible band. */}
-        <ResponsiveContainer width="100%" height={util.length * 24 + 28}>
+        {/* 30px a row, so every table gets a legible band whatever the count. */}
+        <ResponsiveContainer width="100%" height={util.length * 30 + 30}>
           <BarChart data={util} layout="vertical" barCategoryGap="28%"
             margin={{ top: 0, right: 30, left: 2, bottom: 0 }}>
             <CartesianGrid stroke={GRID} horizontal={false} />
@@ -100,8 +105,9 @@ export default function Insights({ tables, seatings, reservations }: {
             {/* interval 0 forces every table's label, so rows and bars line up. */}
             <YAxis type="category" dataKey="table" width={36} interval={0} {...axis} />
             <Tooltip {...tip('table')} formatter={(v: any) => [`${v}% of service`, 'committed']} />
-            <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={12}
-              label={{ position: 'right', fontSize: 10, fill: INK, formatter: (v: any) => `${v}%` }}>
+            {/* A table at zero draws no bar, and that table is the whole point
+                of the chart — so the value is labelled, and a zero says why. */}
+            <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={16} label={PctLabel}>
               {util.map(u => (
                 // One measure, so colour carries state, not identity: a table
                 // doing nothing is a problem, not another series.
@@ -110,8 +116,29 @@ export default function Insights({ tables, seatings, reservations }: {
             </Bar>
           </BarChart>
         </ResponsiveContainer>
+
+        {/* A bar of zero width draws nothing, and those are the tables worth
+            naming — so they are called out in words under the chart. */}
+        {idle.length > 0 && (
+          <p className="text-[11px] text-bad font-medium mt-2 pt-2 border-t border-line">
+            {idle.join(' and ')} {idle.length > 1 ? 'took' : 'took'} nobody all night
+            — {idleSeats} seats that earned nothing.
+          </p>
+        )}
       </Panel>
     </div>
+  )
+}
+
+function PctLabel({ x, y, width, height, value }: any) {
+  const zero = value === 0
+  return (
+    <text
+      x={x + width + 6} y={y + height / 2} dy={4}
+      fontSize={10} fontWeight={zero ? 600 : 400}
+      fill={zero ? '#D9534F' : INK}>
+      {zero ? '0% — earned nothing tonight' : `${value}%`}
+    </text>
   )
 }
 
