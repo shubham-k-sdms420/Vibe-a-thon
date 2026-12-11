@@ -1,10 +1,37 @@
 @import "tailwindcss";
 
+/*
+ * A dining room at night, not a SaaS dashboard: warm charcoal, brass, and
+ * candle-amber. Tables are drawn as the shapes they actually are — rounds for
+ * twos, squares for fours, long tops for parties — so the screen reads like
+ * the room the host is standing in.
+ */
 @theme {
-  --color-ink: #0d1117;
-  --color-panel: #151b23;
-  --color-edge: #253040;
+  --color-ink:   #15100d;
+  --color-panel: #1e1813;
+  --color-edge:  #3a2d23;
+  --color-brass: #c9a227;
+  --color-sage:  #8fb996;
 }
 
 html, body, #root { height: 100%; }
-body { background: var(--color-ink); color: #e6edf3; }
+
+body {
+  background:
+    radial-gradient(1200px 700px at 18% -10%, #2a1f17 0%, transparent 60%),
+    radial-gradient(900px 600px at 95% 110%, #241b20 0%, transparent 55%),
+    var(--color-ink);
+  color: #f0e6da;
+  font-feature-settings: "ss01";
+}
+
+.display { font-family: ui-serif, Georgia, "Times New Roman", serif; }
+
+/* Faint parquet, so the floor reads as a floor. */
+.floor {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 46px),
+    repeating-linear-gradient(0deg,  rgba(255,255,255,.018) 0 1px, transparent 1px 46px);
+}
+
+.glow-brass { box-shadow: 0 0 0 1px rgba(201,162,39,.35), 0 8px 28px -8px rgba(201,162,39,.45); }

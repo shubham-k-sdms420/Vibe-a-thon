@@ -8,8 +8,55 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const app = express()
-app.use(express.json())
+app.use(express.json({ limit: '64kb' }))
 seedIfEmpty()
+
+/** One line per write, so a wrong floor can be traced after service. */
+app.use((req, _res, next) => {
+  if (req.method !== 'GET') console.log(`${new Date().toISOString()} ${req.method} ${req.path}`)
+  next()
+})
+
+class BadRequest extends Error {
+  status: number
+  constructor(msg: string, status = 400) { super(msg); this.status = status }
+}
+
+/** Validate at the edge: nothing past this point handles a malformed party. */
+function asParty(v: any) {
+  if (!v || typeof v !== 'object') throw new BadRequest('party is required')
+  const size = Number(v.size)
+  if (!Number.isInteger(size) || size < 1 || size > 30)
+    throw new BadRequest('party size must be a whole number between 1 and 30')
+  const name = String(v.name ?? 'Guest').trim().slice(0, 60) || 'Guest'
+  return {
+    id: String(v.id ?? crypto.randomUUID()),
+    name, size,
+    phone: v.phone ? String(v.phone).slice(0, 30) : null,
+    notes: v.notes ? String(v.notes).slice(0, 300) : null,
+    tags: Array.isArray(v.tags) ? v.tags.slice(0, 10).map((t: any) => String(t).slice(0, 24)) : [],
+  }
+}
+
+/** Minutes since midnight. Rejects NaN, negatives and times past the day. */
+function asMinutes(v: any, field: string) {
+  const n = Number(v)
+  if (!Number.isFinite(n) || n < 0 || n > 24 * 60)
+    throw new BadRequest(`${field} must be minutes since midnight (0-1440)`)
+  return Math.round(n)
+}
+
+function asTableIds(v: any) {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 4)
+    throw new BadRequest('tableIds must be a list of 1 to 4 table ids')
+  return v.map(x => String(x))
+}
+
+function asId(v: any, field: string) {
+  const s = String(v ?? '').trim()
+  if (!s) throw new BadRequest(`${field} is required`)
+  return s
+}
 
 /** .env lives at the repo root and never leaves this process. */
 function env(): Record<string, string> {
@@ -34,7 +81,9 @@ app.get('/api/state', (_req, res) => {
  * table. The client decides what to suggest — the server decides what is true.
  */
 app.post('/api/seat', (req, res) => {
-  const { entryId, tableIds, now } = req.body ?? {}
+  const entryId = asId(req.body?.entryId, 'entryId')
+  const tableIds = asTableIds(req.body?.tableIds)
+  const now = asMinutes(req.body?.now, 'now')
   const st = readState()
   const entry = st.waitlist.find(w => w.id === entryId)
   if (!entry) return res.status(404).json({ error: 'that party is no longer waiting' })
@@ -65,20 +114,25 @@ app.post('/api/seat', (req, res) => {
 })
 
 app.post('/api/clear', (req, res) => {
-  db.prepare('DELETE FROM seatings WHERE id = ?').run(req.body?.seatingId)
+  const id = asId(req.body?.seatingId, 'seatingId')
+  const r = db.prepare('DELETE FROM seatings WHERE id = ?').run(id)
+  if (r.changes === 0) throw new BadRequest('that table is already clear', 404)
   res.json({ ok: true, ...readState() })
 })
 
 app.post('/api/waitlist', (req, res) => {
-  const { party, now, quotedWait } = req.body ?? {}
+  const party = asParty(req.body?.party)
+  const now = asMinutes(req.body?.now, 'now')
+  const quoted = asMinutes(req.body?.quotedWait ?? 20, 'quotedWait')
   db.prepare('INSERT INTO waitlist VALUES (?,?,?,?)').run(
-    crypto.randomUUID(), JSON.stringify(party), now, quotedWait ?? 20)
+    crypto.randomUUID(), JSON.stringify(party), now, quoted)
   res.json({ ok: true, ...readState() })
 })
 
 /** Book ahead: pick a table that is free at the booking time, not right now. */
 app.post('/api/reservations', (req, res) => {
-  const { party, time } = req.body ?? {}
+  const party = asParty(req.body?.party)
+  const time = asMinutes(req.body?.time, 'time')
   const st = readState()
   const pick = rankTables(party.size, time, st.tables, st.seatings, st.reservations)
     .find(c => !c.blocked)
@@ -89,7 +143,8 @@ app.post('/api/reservations', (req, res) => {
 })
 
 app.post('/api/reservations/:id/noshow', (req, res) => {
-  db.prepare("UPDATE reservations SET status='noshow' WHERE id = ?").run(req.params.id)
+  const r = db.prepare("UPDATE reservations SET status='noshow' WHERE id = ?").run(req.params.id)
+  if (r.changes === 0) throw new BadRequest('no such booking', 404)
   res.json({ ok: true, ...readState() })
 })
 
@@ -136,6 +191,17 @@ Rules:
   } catch (err: any) {
     res.status(502).json({ error: String(err?.message || err) })
   }
+})
+
+/**
+ * Every failure leaves here as JSON with a message a host could read. An
+ * unhandled throw would otherwise return Express's HTML error page, which the
+ * front end would show as a parse error instead of the real cause.
+ */
+app.use((err: any, _req: any, res: any, _next: any) => {
+  const status = err?.status ?? 500
+  if (status >= 500) console.error('unhandled:', err)
+  res.status(status).json({ error: err?.message ?? 'something went wrong' })
 })
 
 const PORT = 8787

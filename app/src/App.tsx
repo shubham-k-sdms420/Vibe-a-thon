@@ -166,10 +166,13 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
   state: FloorState | null; offline: boolean; onReset: () => void
 }) {
   return (
-    <header className="border-b border-[--color-edge] bg-[--color-panel] px-4 py-3">
+    <header className="border-b border-[--color-edge] bg-[--color-panel]/80 backdrop-blur
+                       px-5 py-3 shadow-[0_1px_0_rgba(201,162,39,.18)]">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Tablekeeper</h1>
+          <h1 className="display text-2xl tracking-tight text-[--color-brass] leading-none">
+            Tablekeeper
+          </h1>
           <p className="text-xs text-slate-400">
             {offline
               ? <span className="text-rose-400 flex items-center gap-1">
@@ -181,11 +184,13 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
 
         <div className="flex items-center gap-3">
           <Clock size={16} className="text-slate-400" />
-          <span className="font-mono text-2xl tabular-nums">{fmt(now)}</span>
+          <span className="display text-3xl tabular-nums text-[#f3e7d3] leading-none">
+            {fmt(now)}
+          </span>
           <input
             type="range" min={state?.serviceStart ?? 0} max={23 * 60} step={5}
             value={now} onChange={e => setNow(+e.target.value)}
-            className="w-44 accent-emerald-400"
+            className="w-44 accent-[--color-brass]"
             title="Scrub the service clock"
           />
           <span className="text-xs text-slate-500 w-28">drag to run the service</span>
@@ -215,10 +220,11 @@ function Header({ now, setNow, occ, overdue, state, offline, onReset }: {
 function Stat({ label, value, tone = 'ok' }: {
   label: string; value: string; tone?: 'ok' | 'warn' | 'bad'
 }) {
-  const c = tone === 'bad' ? 'text-rose-400' : tone === 'warn' ? 'text-amber-400' : 'text-slate-100'
+  const c = tone === 'bad' ? 'text-rose-400'
+    : tone === 'warn' ? 'text-[--color-brass]' : 'text-[#f3e7d3]'
   return (
     <div className="text-right">
-      <div className={`font-mono text-xl tabular-nums leading-none ${c}`}>{value}</div>
+      <div className={`display text-2xl tabular-nums leading-none ${c}`}>{value}</div>
       <div className="text-[10px] uppercase tracking-wide text-slate-500 mt-1">{label}</div>
     </div>
   )
@@ -242,8 +248,9 @@ function FloorPlan({
   )
 
   return (
-    <section className="bg-[--color-panel] border border-[--color-edge] rounded-xl relative
-                        overflow-hidden h-full min-h-[480px]">
+    <section className="floor bg-[--color-panel] border border-[--color-edge] rounded-2xl
+                        relative overflow-hidden h-full min-h-[480px]
+                        shadow-[inset_0_0_120px_rgba(0,0,0,.55)]">
       <div className="absolute inset-0 px-2 pt-4 pb-12">
         {(['Window', 'Main', 'Patio', 'Bar'] as const).map((s, i) => (
           <div key={s}

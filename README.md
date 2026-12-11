@@ -175,14 +175,27 @@ Everything else works without a key.
 ## Tests
 
 ```bash
-cd app && npm test
+cd app && npm test        # 10 engine tests
+cd server && ./smoke.sh   # 18 live API checks (server must be running)
 ```
 
-Ten tests, all on the engine, each pinning a decision rather than an
+The engine tests are ten, each pinning a decision rather than an
 implementation detail — that a clash *excludes* a table instead of ranking it
 lower, that the reset buffer counts as well as the meal, that two tables are
 only pushed together when no single table fits, and that a wait estimate comes
 from when the current party actually leaves.
+
+The smoke script hits a running API with real requests, and most of them are
+deliberately *bad* ones: zero guests, five hundred guests, a clock reading
+99999, a booking id that no longer exists, the same party seated twice. Each
+must come back with the right status and a message a host could read, because
+an API that only works on correct input is an API that has not been tested.
+
+| layer | guards |
+|---|---|
+| `asParty` / `asMinutes` / `asTableIds` | reject malformed input at the edge |
+| engine re-check in `POST /api/seat` | reject a seating that breaks the floor's rules |
+| central error handler | every failure leaves as JSON, never an HTML error page |
 
 ## Usability
 
