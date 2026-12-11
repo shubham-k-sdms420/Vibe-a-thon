@@ -52,7 +52,9 @@ I had 90 minutes and no customer to ask, so I fixed these and moved on:
 - Live floor plan: who's sitting where, when each table should free up
 - **Smart seating engine** that ranks every option and explains its reasoning
 - Walk-in queue with honest wait estimates derived from the actual floor
-- Natural-language intake via AI ("Sharma, 6, 8pm, birthday, highchair")
+- Natural-language intake via AI that routes itself: a time in the text becomes
+  a **booking** (auto-assigned a table that is free *at that hour*), no time
+  becomes a **walk-in**
 - A scrubbable service clock, so the whole evening can be demonstrated in 20 seconds
 - Booking list with late / no-show flagging
 
@@ -150,8 +152,10 @@ Everything else works without a key.
 2. Click **Gupta · 6** → *nothing* is available without breaking a booking.
    The refusal is the feature.
 3. Drag the **service clock** to 20:30 → tables go overdue, bookings turn red.
-4. Type `Sharma, 4 people, birthday, outdoor` into the queue box → AI pulls out
-   name, size and tags.
+4. Type `Kapoor, 4 people, 9pm, anniversary` → becomes a 21:00 booking, and the
+   engine picks a table free *at 21:00*, not one free now.
+5. Type `a couple just walked in, no booking` → no time, so it joins the queue
+   instead. Same box, same model, different outcome.
 
 ## How I used AI
 

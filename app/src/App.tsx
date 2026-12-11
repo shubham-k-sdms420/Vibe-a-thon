@@ -54,6 +54,23 @@ export default function App() {
     say(`${w.party.name} seated at ${tableIds.join('+')}`)
   }
 
+  /**
+   * A future time in the text means a booking, not a walk-in. Reuse the same
+   * engine, but evaluate the floor *at the reservation time* rather than now —
+   * so the table we hold is one that is genuinely free then.
+   */
+  function book(party: any, at: number) {
+    const pick = rankTables(party.size, at, tables, seatings, reservations)
+      .find(c => !c.blocked)
+    setReservations(r => [...r, {
+      id: crypto.randomUUID(), party, time: at,
+      status: 'booked' as const, tableIds: pick?.tableIds,
+    }])
+    say(pick
+      ? `${party.name} booked ${fmt(at)} on ${pick.tableIds.join('+')}`
+      : `${party.name} booked ${fmt(at)} — no table free, needs a manual fix`)
+  }
+
   function clearTable(seatingId: string) {
     const s = seatings.find(x => x.id === seatingId)
     setSeatings(l => l.filter(x => x.id !== seatingId))
@@ -95,6 +112,8 @@ export default function App() {
             onAdd={(p, q) => setWaitlist(l => [...l, {
               id: crypto.randomUUID(), party: p, addedAt: now, quotedWait: q,
             }])}
+            onBook={book}
+            now={now}
           />
           <Bookings reservations={reservations} now={now} setReservations={setReservations} />
         </aside>
@@ -331,11 +350,13 @@ function SmartSeat({ party, candidates, suggested, onSeat, onCancel }: {
 
 /* ───────────────────────── waitlist ───────────────────────── */
 
-function Waitlist({ board, activeId, onFocus, onAdd }: {
+function Waitlist({ board, activeId, onFocus, onAdd, onBook, now }: {
   board: ReturnType<typeof waitlistBoard>
   activeId: string | null
   onFocus: (id: string) => void
   onAdd: (p: any, quoted: number) => void
+  onBook: (p: any, at: number) => void
+  now: number
 }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -351,11 +372,16 @@ function Waitlist({ board, activeId, onFocus, onAdd }: {
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error || 'parse failed')
-      onAdd({
+      const party = {
         id: crypto.randomUUID(), name: j.guestName || 'Guest',
         size: Number(j.partySize) || 2, tags: j.tags ?? [],
         notes: j.notes ?? null, phone: j.phone ?? null,
-      }, 20)
+      }
+      // "8pm" is a booking; no time, or a time already upon us, is a walk-in.
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(j.time ?? ''))
+      const at = m ? (+m[1]) * 60 + (+m[2]) : null
+      if (at !== null && at > now + 20) onBook(party, at)
+      else onAdd(party, 20)
       setText('')
     } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
   }
@@ -368,7 +394,7 @@ function Waitlist({ board, activeId, onFocus, onAdd }: {
         <input
           value={text} onChange={e => setText(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && parse()}
-          placeholder='"Sharma, 4 people, birthday, outdoor"'
+          placeholder='"Sharma, 4, 8pm, birthday" or "couple, no booking"'
           className="flex-1 bg-black/30 border border-[--color-edge] rounded px-2 py-1.5
                      text-xs placeholder:text-slate-600 focus:outline-none
                      focus:border-emerald-400/60"
@@ -380,7 +406,7 @@ function Waitlist({ board, activeId, onFocus, onAdd }: {
         </button>
       </div>
       <p className="text-[10px] text-slate-600 mb-3">
-        plain English — AI pulls out the name, size and tags
+        plain English — a time makes it a booking, no time makes it a walk-in
       </p>
       {err && <p className="text-[11px] text-rose-400 mb-2">{err}</p>}
 
