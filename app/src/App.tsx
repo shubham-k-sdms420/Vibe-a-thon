@@ -518,9 +518,9 @@ function FloorPlan({
   // the zones hold different numbers of tables.
   return (
     <section className="floor bg-surface border border-line rounded-2xl
-                        relative overflow-hidden self-start
+                        relative overflow-hidden h-full min-h-[560px]
                         shadow-[0_1px_2px_rgba(37,37,37,.04)] flex flex-col">
-      <div className="grid grid-cols-5 auto-rows-[168px] gap-4 p-4">
+      <div className="flex-1 grid grid-cols-5 grid-rows-2 gap-6 p-6 min-h-0">
         {tables.map(t => {
           const seating = seatings.find(x => x.tableIds.includes(t.id))
           const isSuggested = suggested.includes(t.id)
@@ -533,11 +533,15 @@ function FloorPlan({
 
           const tone = seating
             ? over
-              ? { bar: 'bg-warn', card: 'bg-warn/12 border-warn/70', txt: 'text-warn' }
-              : { bar: 'bg-bad', card: 'bg-bad/8 border-bad/55', txt: 'text-bad' }
+              ? { bar: 'bg-warn', card: 'bg-warn/12 border-warn/70', txt: 'text-warn',
+                  chip: 'bg-warn/20 text-warn', ring: 'border-warn/60 bg-warn/15' }
+              : { bar: 'bg-bad', card: 'bg-bad/8 border-bad/55', txt: 'text-bad',
+                  chip: 'bg-bad/15 text-bad', ring: 'border-bad/50 bg-bad/10' }
             : reservedSoon
-              ? { bar: 'bg-blue', card: 'bg-blue/8 border-blue/50', txt: 'text-blue' }
-              : { bar: 'bg-ok', card: 'bg-ok/8 border-ok/50', txt: 'text-ok' }
+              ? { bar: 'bg-blue', card: 'bg-blue/8 border-blue/50', txt: 'text-blue',
+                  chip: 'bg-blue/15 text-blue', ring: 'border-blue/45 bg-blue/10' }
+              : { bar: 'bg-ok', card: 'bg-ok/8 border-ok/50', txt: 'text-ok',
+                  chip: 'bg-ok/15 text-ok', ring: 'border-ok/45 bg-ok/10' }
 
           const ring = isSuggested
             ? 'ring-[3px] ring-forest border-forest bg-forest/12'
@@ -561,17 +565,26 @@ function FloorPlan({
                           ${clickable ? 'cursor-pointer' : ''}`}>
               <span className={`absolute left-0 inset-y-0 w-1.5 ${tone.bar}`} />
 
+              {/* Header, then the room's own picture of the table, then its
+                  state: the three things a host looks for, in that order. */}
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="display font-semibold text-xl leading-none">{t.name}</div>
+                  <div className="display font-semibold text-2xl leading-none">{t.name}</div>
                   <div className="text-[9px] uppercase tracking-[0.14em] text-muted/80 mt-1">
                     {t.section}
                   </div>
                 </div>
-                <SeatDots seats={t.seats} filled={seating?.party.size ?? 0} />
+                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full
+                                  ${tone.chip}`}>
+                  {t.seats} seats
+                </span>
               </div>
 
-              <div className="mt-auto pt-2">
+              <div className="flex-1 flex items-center justify-center py-2">
+                <SeatRing seats={t.seats} filled={seating?.party.size ?? 0} tone={tone.ring} />
+              </div>
+
+              <div>
                 {seating ? (
                   <>
                     <div className="text-[13px] truncate font-medium">
@@ -863,16 +876,31 @@ function Bookings({ reservations, now, onNoShow }: {
   )
 }
 
-/** Capacity at a glance: one dot per seat, filled ones are bums on seats. */
-function SeatDots({ seats, filled }: { seats: number; filled: number }) {
+/**
+ * The table drawn as the room has it: a top with one seat per cover around it,
+ * filled seats solid. Reads as a table, and carries the count without a label.
+ */
+function SeatRing({ seats, filled, tone }: { seats: number; filled: number; tone: string }) {
+  const r = seats <= 2 ? 30 : seats <= 4 ? 36 : seats <= 6 ? 42 : 48
   return (
-    <span className="flex gap-[3px]" title={`${seats} seats`}>
-      {Array.from({ length: seats }).map((_, i) => (
-        <span key={i}
-          className={`w-[5px] h-[5px] rounded-full
-            ${i < filled ? 'bg-forest' : 'bg-line'}`} />
-      ))}
-    </span>
+    <div className="relative" style={{ width: r * 2 + 26, height: r * 2 + 26 }}>
+      <div className={`absolute inset-[13px] rounded-${seats <= 2 ? 'full' : 'xl'}
+                       border-2 ${tone}`} />
+      {Array.from({ length: seats }).map((_, i) => {
+        const a = (i / seats) * 2 * Math.PI - Math.PI / 2
+        return (
+          <span
+            key={i}
+            className={`absolute w-2.5 h-2.5 rounded-full border
+                        ${i < filled ? 'bg-ink/70 border-ink/70' : 'bg-surface border-muted/45'}`}
+            style={{
+              left: r + 13 + Math.cos(a) * (r + 4) - 5,
+              top: r + 13 + Math.sin(a) * (r + 4) - 5,
+            }}
+          />
+        )
+      })}
+    </div>
   )
 }
 
